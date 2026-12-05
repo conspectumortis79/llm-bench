@@ -35,6 +35,16 @@ const TASK_TITLE_BY_NAME = {
   'Gletscher schmilzt': 'glacier_melt',
   'Ameisenkolonie': 'ant_colony'
 };
+const TASK_GROUPS = [
+  { id: 'physics', icon: '⚛', nameKey: 'group.physics', shortKey: 'group.physics.short', tasks: ['spring_sync', 'umbrella_rain', 'fractal_tree', 'murmuration', 'glacier_melt', 'ant_colony'] }
+];
+const GROUP_OF_TASK = {};
+for (const group of TASK_GROUPS) for (const id of group.tasks) GROUP_OF_TASK[id] = group.id;
+const PLACEHOLDER_GROUPS = [
+  { icon: '⌨', name: 'Coding' },
+  { icon: '✍', name: 'Texting' },
+  { icon: '🧠', name: 'Reasoning' }
+];
 const PALETTE = ['#60a5fa', '#f472b6', '#34d399', '#fbbf24', '#a78bfa', '#f87171', '#22d3ee', '#fb923c', '#a3e635', '#e879f9'];
 const QUALITY_WEIGHTS = { functional: 0.6, static: 0.4 };
 const MIN_QUALITY_FACTOR = 0.1;
@@ -151,7 +161,9 @@ const state = {
   job: null,
   lastFinishedJob: null,
   credits: null,
-  creditsLoading: false
+  creditsLoading: false,
+  groupsPicked: new Set(TASK_GROUPS.map(g => g.id)),
+  group: null
 };
 
 let allModels = [];
@@ -170,6 +182,14 @@ try {
 } catch {
   selected = new Set(allModels);
 }
+
+try {
+  const storedGroups = JSON.parse(localStorage.getItem('llmbench.groups') || 'null');
+  if (Array.isArray(storedGroups)) state.groupsPicked = new Set(storedGroups.filter(id => TASK_GROUPS.some(g => g.id === id)));
+} catch {
+  state.groupsPicked = new Set(TASK_GROUPS.map(g => g.id));
+}
+state.group = localStorage.getItem('llmbench.activeGroup') || null;
 
 const SERVED = location.protocol === 'http:' || location.protocol === 'https:';
 let serverConfig = null;
@@ -196,7 +216,98 @@ function persistSelection() {
 }
 
 function visibleRuns() {
-  return DATA.runs;
+  return state.group ? groupRuns(state.group) : DATA.runs;
+}
+
+function groupRuns(groupId) {
+  const scoped = [];
+  for (const run of DATA.runs) {
+    const tasks = run.tasks.filter(task => GROUP_OF_TASK[task.id] === groupId);
+    if (tasks.length) scoped.push({ ...run, tasks });
+  }
+  return scoped;
+}
+
+function groupsWithResults() {
+  const present = new Set();
+  for (const run of DATA.runs) for (const task of run.tasks) {
+    if (GROUP_OF_TASK[task.id]) present.add(GROUP_OF_TASK[task.id]);
+  }
+  return TASK_GROUPS.filter(g => present.has(g.id));
+}
+
+function groupStats(groupId) {
+  const runs = groupRuns(groupId);
+  const models = [...new Set(runs.map(r => r.run.model))];
+  const tasks = runs.flatMap(r => r.tasks);
+  const costs = tasks.map(taskCost).filter(v => v !== null);
+  return {
+    models,
+    results: tasks.length,
+    factor: meanDefined(models.map(m => modelStats(m, runs).factor)),
+    costTotal: costs.length ? costs.reduce((a, b) => a + b, 0) : null,
+    avgDuration: meanDefined(runs.map(r => r.tasks.reduce((sum, task) => sum + (task.duration_s || 0), 0)))
+  };
+}
+
+function selectedTaskIds() {
+  return TASK_GROUPS.filter(g => state.groupsPicked.has(g.id)).flatMap(g => g.tasks);
+}
+
+function groupMinutes(groupId) {
+  const group = TASK_GROUPS.find(g => g.id === groupId);
+  const perTask = meanDefined(DATA.runs.flatMap(run => run.tasks.filter(task => GROUP_OF_TASK[task.id] === groupId).map(task => task.duration_s)));
+  if (perTask === null) return null;
+  return Math.max(1, Math.round((perTask * group.tasks.length * Math.max(1, state.picked.size)) / 60));
+}
+
+function groupCardsHtml() {
+  return TASK_GROUPS.map(g => {
+    const on = state.groupsPicked.has(g.id);
+    const minutes = groupMinutes(g.id);
+    const meta = minutes === null ? t('group.cardMetaNoTime', { tasks: g.tasks.length }) : t('group.cardMeta', { tasks: g.tasks.length, min: minutes });
+    return '<div class="gcard' + (on ? ' on' : '') + '"><div class="top"><span class="gico">' + g.icon + '</span>'
+      + '<div><div class="gname">' + esc(t(g.nameKey)) + infoIcon(g.tasks.map(id => t(TASK_KEYS[id])).join('\n')) + '</div><div class="gsub">' + esc(meta) + '</div></div>'
+      + '<label class="gswitch"><input type="checkbox" data-gtoggle="' + g.id + '"' + (on ? ' checked' : '') + '><span class="track"></span></label></div></div>';
+  }).join('')
+    + PLACEHOLDER_GROUPS.map(g => '<div class="gcard soon" title="' + esc(t('group.placeholderTip')) + '"><div class="top"><span class="gico">' + g.icon + '</span>'
+      + '<div><div class="gname">' + esc(g.name) + infoIcon(t('group.noTasksYet')) + '</div><div class="gsub">' + esc(t('group.cardSoon')) + '</div></div>'
+      + '<label class="gswitch"><input type="checkbox" disabled><span class="track"></span></label></div></div>').join('');
+}
+
+function groupSummaryHtml() {
+  const tasks = selectedTaskIds().length;
+  return t('group.summary', {
+    picked: '<strong>' + state.groupsPicked.size + '</strong>',
+    total: TASK_GROUPS.length,
+    tasks: '<strong>' + tasks + '</strong>'
+  });
+}
+
+function renderGroupBar(available) {
+  const bar = $('group-bar');
+  if (!bar) return;
+  if (!available.length) {
+    bar.hidden = true;
+    return;
+  }
+  bar.hidden = false;
+  $('group-tabs').innerHTML = available.map(g => {
+    const stats = groupStats(g.id);
+    return '<button role="tab" data-gtab="' + g.id + '" aria-selected="' + (g.id === state.group) + '">' + g.icon + ' ' + esc(t(g.nameKey))
+      + (stats.factor !== null ? ' <span class="mini">Ø ' + fmt(stats.factor, 0) + ' %</span>' : '') + '</button>';
+  }).join('');
+  const last = DATA.runs.reduce((max, r) => r.run.timestamp > max ? r.run.timestamp : max, '');
+  $('group-side').textContent = t('group.side', { groups: available.length, models: allModels.length, date: last ? new Date(last).toLocaleString(locale()) : '–' });
+  const active = available.find(g => g.id === state.group) || available[0];
+  const stats = groupStats(active.id);
+  const v = value => '<span class="v">' + value + '</span>';
+  $('group-meta').innerHTML = '<span class="t">' + active.icon + ' ' + esc(t(active.nameKey)) + '</span>'
+    + '<span>' + t('group.metaTasks', { count: v(active.tasks.length) }) + '</span>'
+    + '<span>' + t('group.metaModels', { count: v(stats.models.length) }) + '</span>'
+    + '<span>' + t('group.metaResults', { count: v(stats.results) }) + '</span>'
+    + '<span>' + t('group.metaCost', { cost: v(esc(money(stats.costTotal, 2))) }) + '</span>'
+    + '<span>' + t('group.metaTime', { time: v(esc(fmt(stats.avgDuration, 0)) + ' s') }) + '</span>';
 }
 
 function okTasks(run) {
@@ -305,7 +416,7 @@ function latestTask(model, taskId, runs) {
 function taskCatalog() {
   const seen = {};
   const list = [];
-  for (const run of DATA.runs) {
+  for (const run of visibleRuns()) {
     for (const task of run.tasks) {
       if (!seen[task.id]) {
         seen[task.id] = true;
@@ -727,17 +838,29 @@ function openDrawer(runId, taskId) {
   renderDrawer();
 }
 
+function closeTestWindow() {
+  $('test-drawer').hidden = true;
+  $('test-sidecar').hidden = true;
+  $('test-sidecar').innerHTML = '';
+  if ($('drawer').hidden) $('overlay').hidden = true;
+}
+
 function closeDrawers() {
   state.drawer = null;
   $('drawer').hidden = true;
-  $('test-drawer').hidden = true;
+  closeTestWindow();
   $('overlay').hidden = true;
+}
+
+function sidecarWide() {
+  return SERVED && matchMedia('(min-width: 1000px)').matches;
 }
 
 function estimatedTestCost() {
   const models = [...state.picked];
   if (!models.length) return null;
-  const taskCount = Object.keys(TASK_KEYS).length;
+  const taskCount = selectedTaskIds().length;
+  if (!taskCount) return null;
   const globalAvg = meanDefined(DATA.runs.flatMap(run => run.tasks.map(taskCost)));
   let total = 0;
   for (const model of models) {
@@ -762,9 +885,8 @@ function creditsInfo() {
 }
 
 function startButtonLabel(info) {
-  return info.low
-    ? t('credits.startCost', { count: state.picked.size, cost: money(info.estimate, 2) })
-    : t('test.start', { count: state.picked.size });
+  const base = t('test.startTasks', { count: state.picked.size, tasks: selectedTaskIds().length });
+  return info.low ? base + ' · ~' + money(info.estimate, 2) : base;
 }
 
 function creditsChipHtml(info) {
@@ -786,7 +908,7 @@ function creditsBannerHtml(info) {
   }
   if (info.low) {
     return '<div class="credit-banner warn"><span class="ico">◑</span><div><p class="t">' + esc(t('credits.lowTitle')) + '</p><p>'
-      + esc(t('credits.lowBody', { balance: money(info.balance, 2), estimate: money(info.estimate, 2), models: state.picked.size, tasks: Object.keys(TASK_KEYS).length })) + '</p>'
+      + esc(t('credits.lowBody', { balance: money(info.balance, 2), estimate: money(info.estimate, 2), models: state.picked.size, tasks: selectedTaskIds().length })) + '</p>'
       + '<div class="row"><a class="btn sm" href="https://openrouter.ai/settings/credits" target="_blank" rel="noopener">' + esc(t('credits.lowTopUp')) + '</a>'
       + '<button class="btn ghost sm" data-action="start-anyway">' + esc(t('credits.startAnyway')) + '</button></div></div></div>';
   }
@@ -824,7 +946,7 @@ function renderModelList() {
   }).join('') || '<div class="empty" style="padding:20px">' + esc(catalogError ? translateServerError(catalogError) : (modelCatalog.length ? t('test.noMatches', { query: state.search }) : (serverConfig && !serverConfig.has_key ? t('test.noKeyCatalog') : t('test.noModels')))) + '</div>';
   const start = $('start-test');
   if (start) {
-    start.disabled = state.picked.size === 0 || state.testBusy || !serverConfig || !serverConfig.has_key || creditInfo.empty;
+    start.disabled = state.picked.size === 0 || state.testBusy || !serverConfig || !serverConfig.has_key || creditInfo.empty || selectedTaskIds().length === 0;
     start.textContent = startButtonLabel(creditInfo);
   }
   const demo = $('start-demo');
@@ -868,14 +990,12 @@ function renderJob() {
 }
 
 function renderReset() {
-  const count = visibleRuns().length;
+  const count = DATA.runs.length;
   const html = !count ? '' : state.resetArmed
     ? '<span class="reset-warn">' + esc(t('controls.deleteConfirm', { count })) + '</span><button class="btn danger" data-action="reset-confirm">' + esc(t('controls.deleteYes')) + '</button><button class="btn" data-action="reset-cancel">' + esc(t('controls.deleteNo')) + '</button>'
     : '<button class="btn danger" data-action="reset-arm">' + esc(t('controls.deleteTests')) + '</button>';
-  for (const id of ['reset-area', 'reset-area-main']) {
-    const area = $(id);
-    if (area) area.innerHTML = html;
-  }
+  const area = $('reset-area-main');
+  if (area) area.innerHTML = html;
 }
 
 function renderTestDrawer() {
@@ -883,6 +1003,8 @@ function renderTestDrawer() {
   const body = $('test-body');
   if (!SERVED) {
     body.innerHTML = '<p class="hint">' + t('test.fileHelp') + '</p>';
+    $('test-sidecar').hidden = true;
+    $('test-sidecar').innerHTML = '';
     return;
   }
   const active = document.activeElement;
@@ -893,24 +1015,38 @@ function renderTestDrawer() {
   const keySection = serverConfig && serverConfig.has_key && !state.keyEdit
     ? '<div class="key-ok"><span class="b">✓</span><span>' + esc(t('test.keyStored', { masked: serverConfig.masked || t('test.keyConfigured') })) + '</span>' + creditsChipHtml(creditInfo) + '<button class="btn ghost" data-action="edit-key" style="margin-left:auto">' + esc(t('controls.change')) + '</button><button class="btn ghost" data-action="clear-key">' + esc(t('controls.remove')) + '</button></div>'
     : '<div class="key-callout"><div class="key-callout-title">' + esc(state.keyEdit ? t('test.keyTitleEdit') : t('test.keyTitleEnter')) + '</div><p>' + t('test.keyHelp') + '</p><div class="key-row"><input type="password" id="key-input" placeholder="sk-or-v1-…" value="' + esc(state.keyDraft) + '" autocomplete="off"><button class="btn" data-action="save-key">' + esc(t('test.saveKey')) + '</button>' + (serverConfig && serverConfig.has_key ? '<button class="btn" data-action="cancel-key">' + esc(t('controls.cancel')) + '</button>' : '') + '</div></div>';
-  body.innerHTML = keySection
-    + creditsBanner
-    + '<p class="hint" style="margin:0 0 14px">' + esc(serverConfig ? (serverConfig.has_key ? t('test.openRouter', { url: serverConfig.base_url }) : t('test.noKey')) : t('app.serverContact')) + '</p>'
-    + '<div class="field"><label for="model-search">' + esc(t('test.pickMax')) + '</label><div class="search-wrap"><input type="search" id="model-search" placeholder="' + esc(t('test.searchModel')) + '" value="' + esc(state.search) + '"><button type="button" class="search-clear" id="model-search-clear" aria-label="' + esc(t('test.clearSearch')) + '" title="' + esc(t('test.clearSearch')) + '"' + (state.search ? '' : ' hidden') + '>✕</button></div></div>'
-    + '<div class="model-list" id="model-list"></div>'
-    + '<div class="picked-chips" id="picked-chips"></div>'
-    + '<div class="field" style="margin-top:14px"><label>' + esc(t('test.options')) + '</label><div class="opts">'
-    + '<div class="field" style="margin:0"><label for="opt-quick">' + esc(t('test.quick')) + infoIcon(t('test.quickInfo')) + '</label><select id="opt-quick"><option value="1">' + esc(t('test.quickYes')) + '</option><option value="0" selected>' + esc(t('test.quickNo')) + '</option></select></div>'
-    + '<div class="field" style="margin:0"><label for="opt-corr">' + esc(t('test.maxCorr')) + infoIcon(t('test.corrInfo')) + '</label><input type="number" id="opt-corr" value="3" min="0" max="10"></div>'
-    + '<div class="field" style="margin:0"><label for="opt-temp">' + esc(t('test.temp')) + infoIcon(t('test.tempInfo')) + '</label><input type="number" id="opt-temp" value="0.2" min="0" max="2" step="0.1"></div>'
+  const wide = sidecarWide();
+  const hintHtml = '<p class="hint" style="margin:0 0 14px">' + esc(serverConfig ? (serverConfig.has_key ? t('test.openRouter', { url: serverConfig.base_url }) : t('test.noKey')) : t('app.serverContact')) + '</p>';
+  const modelsHtml = '<div class="field"><label for="model-search">' + esc(t('test.pickMax')) + '</label><div class="search-wrap"><input type="search" id="model-search" placeholder="' + esc(t('test.searchModel')) + '" value="' + esc(state.search) + '"><button type="button" class="search-clear" id="model-search-clear" aria-label="' + esc(t('test.clearSearch')) + '" title="' + esc(t('test.clearSearch')) + '"' + (state.search ? '' : ' hidden') + '>✕</button></div></div>'
+    + '<div class="model-list" id="model-list"></div>';
+  const chipsHtml = '<div class="picked-chips' + (wide ? ' sc-chips' : '') + '" id="picked-chips"></div>';
+  const groupsHtml = '<div class="field" style="margin-top:14px"><div class="ghead"><label>' + esc(t('group.title')) + '</label></div>'
+    + '<div class="gcards">' + groupCardsHtml() + '</div>'
+    + '<p class="gsummary">' + groupSummaryHtml() + '</p></div>';
+  const controlHtml = '<div class="field" style="margin-top:14px"><label>' + esc(t('test.options')) + '</label><div class="opts">'
+    + '<div class="field" style="margin:0"><label for="opt-quick">' + esc(t('test.quick')) + (wide ? '' : infoIcon(t('test.quickInfo'))) + '</label><select id="opt-quick"><option value="1">' + esc(t('test.quickYes')) + '</option><option value="0" selected>' + esc(t('test.quickNo')) + '</option></select></div>'
+    + '<div class="field" style="margin:0"><label for="opt-corr">' + esc(t('test.maxCorr')) + (wide ? '' : infoIcon(t('test.corrInfo'))) + '</label><input type="number" id="opt-corr" value="3" min="0" max="10"></div>'
+    + '<div class="field" style="margin:0"><label for="opt-temp">' + esc(t('test.temp')) + (wide ? '' : infoIcon(t('test.tempInfo'))) + '</label><input type="number" id="opt-temp" value="0.2" min="0" max="2" step="0.1"></div>'
     + '</div></div>'
     + '<button class="btn primary" id="start-test" style="width:100%">' + esc(startButtonLabel(creditInfo)) + '</button>'
     + (creditInfo.empty ? '<p class="credit-hint">' + esc(t('credits.emptyHint')) + '</p>' : '')
     + (creditInfo.low ? '<p class="credit-hint">' + esc(t('credits.estimateHint')) + '</p>' : '')
+    + '<p class="credit-hint">' + esc(t('group.hint')) + '</p>'
     + (serverConfig && (!serverConfig.has_key || creditInfo.empty) ? '<button class="btn" id="start-demo" style="width:100%;margin-top:8px">' + esc(t('test.startDemo')) + '</button>' : '')
     + (state.testError ? '<div class="test-error">' + esc(translateServerError(state.testError)) + '</div>' : '')
-    + '<div id="job-box"></div>'
-    + '<div class="reset-area" id="reset-area"></div>';
+    + '<div id="job-box"></div>';
+  const sidecar = $('test-sidecar');
+  if (wide) {
+    sidecar.hidden = false;
+    sidecar.setAttribute('aria-label', t('sidecar.title'));
+    sidecar.innerHTML = '<div class="sc-head">' + esc(t('sidecar.title')) + '<span class="st">' + esc(state.job && !state.job.done ? t('sidecar.running', { id: state.job.id }) : t('sidecar.ready')) + '</span></div>'
+      + creditsBanner + chipsHtml + controlHtml;
+    body.innerHTML = keySection + hintHtml + modelsHtml + groupsHtml;
+  } else {
+    sidecar.hidden = true;
+    sidecar.innerHTML = '';
+    body.innerHTML = keySection + creditsBanner + hintHtml + modelsHtml + chipsHtml + groupsHtml + controlHtml;
+  }
   renderModelList();
   renderJob();
   renderReset();
@@ -964,10 +1100,7 @@ function pollJob() {
       state.lastFinishedJob = state.job.id;
       if (!state.job.cancel_requested) {
         state.tab = 'overview';
-        if (!$('test-drawer').hidden) {
-          $('test-drawer').hidden = true;
-          if ($('drawer').hidden) $('overlay').hidden = true;
-        }
+        if (!$('test-drawer').hidden) closeTestWindow();
       }
       reloadData(Object.keys(state.job.models));
       showToast(t('toast.done'));
@@ -983,9 +1116,10 @@ function startTest(demo) {
   const tempEl = $('opt-temp');
   const corrections = Math.max(0, parseInt(corrEl ? corrEl.value : '3', 10) || 0);
   const temperature = parseFloat(tempEl ? tempEl.value : '0.2') || 0.2;
+  const tasks = selectedTaskIds();
   const body = demo
-    ? { models, demo: true, quick: true }
-    : { models, quick: quickEl ? quickEl.value === '1' : false, max_corrections: corrections, temperature };
+    ? { models, demo: true, quick: true, tasks }
+    : { models, quick: quickEl ? quickEl.value === '1' : false, max_corrections: corrections, temperature, tasks };
   state.testBusy = true;
   updateTestButton();
   renderModelList();
@@ -1099,6 +1233,13 @@ function applyStaticTranslations() {
 
 function render() {
   applyStaticTranslations();
+  const available = groupsWithResults();
+  if (available.length && !available.some(g => g.id === state.group)) {
+    state.group = available[0].id;
+    localStorage.setItem('llmbench.activeGroup', state.group);
+  }
+  if (!available.length) state.group = null;
+  renderGroupBar(available);
   const runs = visibleRuns();
   const models = visibleModels();
   const statsMap = {};
@@ -1111,7 +1252,7 @@ function render() {
   updateTestButton();
   renderChips();
   renderReset();
-  const hasData = runs.length > 0;
+  const hasData = DATA.runs.length > 0;
   $('empty').hidden = hasData;
   $('empty-served').hidden = !SERVED;
   $('empty-file').hidden = SERVED;
@@ -1189,8 +1330,16 @@ document.addEventListener('click', event => {
     return;
   }
   if (event.target.closest('#close-test')) { closeDrawers(); return; }
-  if (event.target.closest('#start-test')) { if (!state.testBusy && state.picked.size && !creditsInfo().empty) startTest(false); return; }
-  if (event.target.closest('#start-demo')) { if (!state.testBusy) startTest(true); return; }
+  if (event.target.closest('#start-test')) { if (!state.testBusy && state.picked.size && selectedTaskIds().length && !creditsInfo().empty) startTest(false); return; }
+  if (event.target.closest('#start-demo')) { if (!state.testBusy && selectedTaskIds().length) startTest(true); return; }
+  const gtab = event.target.closest('[data-gtab]');
+  if (gtab) {
+    state.group = gtab.dataset.gtab;
+    localStorage.setItem('llmbench.activeGroup', state.group);
+    state.expandedRun = null;
+    render();
+    return;
+  }
   const action = event.target.closest('[data-action]');
   if (action) {
     const name = action.dataset.action;
@@ -1209,7 +1358,7 @@ document.addEventListener('click', event => {
     } else if (name === 'refresh-credits') {
       refreshCredits();
     } else if (name === 'start-anyway') {
-      if (!state.testBusy && state.picked.size && !creditsInfo().empty) startTest(false);
+      if (!state.testBusy && state.picked.size && selectedTaskIds().length && !creditsInfo().empty) startTest(false);
     } else if (name === 'reset-arm') {
       state.resetArmed = true;
       renderReset();
@@ -1254,6 +1403,14 @@ document.addEventListener('change', event => {
     if (pick.checked) state.picked.add(pick.dataset.pick);
     else state.picked.delete(pick.dataset.pick);
     renderModelList();
+    return;
+  }
+  const gtoggle = event.target.closest('[data-gtoggle]');
+  if (gtoggle) {
+    if (gtoggle.checked) state.groupsPicked.add(gtoggle.dataset.gtoggle);
+    else state.groupsPicked.delete(gtoggle.dataset.gtoggle);
+    localStorage.setItem('llmbench.groups', JSON.stringify([...state.groupsPicked]));
+    renderTestDrawer();
   }
 });
 
@@ -1285,6 +1442,10 @@ document.addEventListener('input', event => {
 
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape') closeDrawers();
+});
+
+matchMedia('(min-width: 1000px)').addEventListener('change', () => {
+  if (!$('test-drawer').hidden) renderTestDrawer();
 });
 
 render();

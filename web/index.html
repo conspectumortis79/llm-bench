@@ -39,6 +39,13 @@
 </div>
 <main>
   <p class="intro" data-i18n="overview.intro"></p>
+  <div id="group-bar" hidden>
+    <div class="gbar">
+      <div class="gtabs" id="group-tabs" role="tablist"></div>
+      <span class="gside" id="group-side"></span>
+    </div>
+    <div class="gmeta" id="group-meta"></div>
+  </div>
   <section class="view panel empty-card" id="empty" hidden>
     <h2 data-i18n="app.noDataTitle">Noch keine Ergebnisse</h2>
     <p id="empty-served" data-i18n="app.noDataServed" hidden></p>
@@ -123,6 +130,7 @@ python3 bench.py demo</pre>
   <div class="drawer-body" id="drawer-body"></div>
   <div class="drawer-foot" id="drawer-foot"></div>
 </aside>
+<aside class="sidecar" id="test-sidecar" role="complementary" hidden></aside>
 <aside class="drawer" id="test-drawer" role="dialog" aria-modal="true" aria-label="Neuer Test" hidden>
   <div class="drawer-head">
     <h3 data-i18n="test.title">Neuer Test</h3>
