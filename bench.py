@@ -879,6 +879,37 @@ def fetch_models(refresh=False):
     return models
 
 
+def fetch_credits():
+    cfg = load_config()
+    if "openrouter.ai" not in cfg["base_url"]:
+        return {"supported": False}
+    if not cfg["api_key"]:
+        return {"supported": True, "balance": None, "error": "Kein API-Key konfiguriert. Bitte: python3 bench.py config --api-key sk-or-…"}
+    request = urllib.request.Request(
+        cfg["base_url"].rstrip("/") + "/credits",
+        headers={"Authorization": "Bearer " + cfg["api_key"]},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=15, context=ssl_context()) as response:
+            data = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as err:
+        body = err.read().decode("utf-8", errors="replace")[:400]
+        return {"supported": True, "balance": None, "error": f"Guthaben-Abfrage HTTP {err.code}: {body}"}
+    except (OSError, ValueError) as err:
+        return {"supported": True, "balance": None, "error": f"Guthaben-Abfrage nicht möglich: {err}"}
+    info = data.get("data") or {}
+    total_credits = info.get("total_credits")
+    total_usage = info.get("total_usage")
+    if not isinstance(total_credits, (int, float)) or not isinstance(total_usage, (int, float)):
+        return {"supported": True, "balance": None, "error": "Unerwartetes Guthaben-Antwortformat"}
+    return {
+        "supported": True,
+        "balance": round(total_credits - total_usage, 6),
+        "total_credits": total_credits,
+        "total_usage": total_usage,
+    }
+
+
 def command_models(args):
     try:
         models = fetch_models(args.refresh)
@@ -1035,6 +1066,8 @@ class ServeHandler(SimpleHTTPRequestHandler):
                 self.send_json(200, {"models": fetch_models(refresh)})
             except RuntimeError as err:
                 self.send_json(200, {"models": [], "error": str(err)})
+        elif path == "/api/credits":
+            self.send_json(200, fetch_credits())
         elif path == "/api/jobs":
             with JOB_LOCK:
                 self.send_json(200, JOB or {})
