@@ -149,7 +149,9 @@ const state = {
   testBusy: false,
   testError: null,
   job: null,
-  lastFinishedJob: null
+  lastFinishedJob: null,
+  credits: null,
+  creditsLoading: false
 };
 
 let allModels = [];
@@ -732,20 +734,98 @@ function closeDrawers() {
   $('overlay').hidden = true;
 }
 
+function estimatedTestCost() {
+  const models = [...state.picked];
+  if (!models.length) return null;
+  const taskCount = Object.keys(TASK_KEYS).length;
+  const globalAvg = meanDefined(DATA.runs.flatMap(run => run.tasks.map(taskCost)));
+  let total = 0;
+  for (const model of models) {
+    const modelAvg = meanDefined(DATA.runs.filter(run => run.run.model === model).flatMap(run => run.tasks.map(taskCost)));
+    const avg = modelAvg !== null ? modelAvg : globalAvg;
+    if (avg === null) return null;
+    total += avg * taskCount;
+  }
+  return total;
+}
+
+function creditsInfo() {
+  const payload = state.credits;
+  const balance = payload && payload.supported && typeof payload.balance === 'number' ? payload.balance : null;
+  const estimate = balance !== null && balance > 0 ? estimatedTestCost() : null;
+  return {
+    balance,
+    estimate,
+    empty: balance !== null && balance <= 0,
+    low: balance !== null && balance > 0 && estimate !== null && balance < estimate
+  };
+}
+
+function startButtonLabel(info) {
+  return info.low
+    ? t('credits.startCost', { count: state.picked.size, cost: money(info.estimate, 2) })
+    : t('test.start', { count: state.picked.size });
+}
+
+function creditsChipHtml(info) {
+  if (state.creditsLoading || !state.credits) return '<span class="balance-chip unknown">' + esc(t('credits.checking')) + '</span>';
+  if (info.balance === null) {
+    const detail = state.credits.error ? ' title="' + esc(state.credits.error) + '"' : '';
+    return '<span class="balance-chip unknown"' + detail + '>? ' + esc(t('credits.unknown')) + '</span>';
+  }
+  const kind = info.empty ? 'empty' : info.low ? 'low' : 'ok';
+  const icon = info.empty ? '◔' : info.low ? '◑' : '●';
+  return '<span class="balance-chip ' + kind + '">' + icon + ' ' + esc(money(info.balance, 2)) + '</span>';
+}
+
+function creditsBannerHtml(info) {
+  if (info.empty) {
+    return '<div class="credit-banner bad"><span class="ico">⚠</span><div><p class="t">' + esc(t('credits.emptyTitle')) + '</p><p>' + esc(t('credits.emptyBody')) + '</p>'
+      + '<div class="row"><a class="btn primary sm" href="https://openrouter.ai/settings/credits" target="_blank" rel="noopener">' + esc(t('credits.topUp')) + '</a>'
+      + '<button class="btn sm" data-action="refresh-credits">' + esc(t('credits.recheck')) + '</button></div></div></div>';
+  }
+  if (info.low) {
+    return '<div class="credit-banner warn"><span class="ico">◑</span><div><p class="t">' + esc(t('credits.lowTitle')) + '</p><p>'
+      + esc(t('credits.lowBody', { balance: money(info.balance, 2), estimate: money(info.estimate, 2), models: state.picked.size, tasks: Object.keys(TASK_KEYS).length })) + '</p>'
+      + '<div class="row"><a class="btn sm" href="https://openrouter.ai/settings/credits" target="_blank" rel="noopener">' + esc(t('credits.lowTopUp')) + '</a>'
+      + '<button class="btn ghost sm" data-action="start-anyway">' + esc(t('credits.startAnyway')) + '</button></div></div></div>';
+  }
+  return '';
+}
+
+function refreshCredits() {
+  if (!SERVED || !serverConfig || !serverConfig.has_key) {
+    state.credits = null;
+    state.creditsLoading = false;
+    return;
+  }
+  state.creditsLoading = true;
+  renderTestDrawer();
+  fetch('/api/credits').then(r => r.json()).then(payload => {
+    state.credits = payload;
+  }).catch(err => {
+    state.credits = { supported: true, balance: null, error: String(err.message || err) };
+  }).then(() => {
+    state.creditsLoading = false;
+    renderTestDrawer();
+  });
+}
+
 function renderModelList() {
   const list = $('model-list');
   if (!list) return;
+  const creditInfo = creditsInfo();
   const query = state.search.toLowerCase();
   const items = modelCatalog.filter(m => (m.id + ' ' + m.name).toLowerCase().includes(query));
   list.innerHTML = items.slice(0, 200).map(m => {
     const checked = state.picked.has(m.id);
-    const disabled = !checked && state.picked.size >= 4;
-    return '<label><input type="checkbox" data-pick="' + esc(m.id) + '"' + (checked ? ' checked' : '') + (disabled ? ' disabled' : '') + '><span>' + esc(m.name || m.id) + '<br><span class="mini">' + esc(m.id) + (m.context ? ' · ' + fmt(m.context) + ' ctx' : '') + (m.price_per_mtok ? ' · $' + fmt(m.price_per_mtok, 2) + '/Mtok' : '') + '</span></span></label>';
+    const disabled = creditInfo.empty || (!checked && state.picked.size >= 4);
+    return '<label' + (creditInfo.empty ? ' class="dim"' : '') + '><input type="checkbox" data-pick="' + esc(m.id) + '"' + (checked ? ' checked' : '') + (disabled ? ' disabled' : '') + '><span>' + esc(m.name || m.id) + '<br><span class="mini">' + esc(m.id) + (m.context ? ' · ' + fmt(m.context) + ' ctx' : '') + (m.price_per_mtok ? ' · $' + fmt(m.price_per_mtok, 2) + '/Mtok' : '') + '</span></span></label>';
   }).join('') || '<div class="empty" style="padding:20px">' + esc(catalogError ? translateServerError(catalogError) : (modelCatalog.length ? t('test.noMatches', { query: state.search }) : (serverConfig && !serverConfig.has_key ? t('test.noKeyCatalog') : t('test.noModels')))) + '</div>';
   const start = $('start-test');
   if (start) {
-    start.disabled = state.picked.size === 0 || state.testBusy || !serverConfig || !serverConfig.has_key;
-    start.textContent = t('test.start', { count: state.picked.size });
+    start.disabled = state.picked.size === 0 || state.testBusy || !serverConfig || !serverConfig.has_key || creditInfo.empty;
+    start.textContent = startButtonLabel(creditInfo);
   }
   const demo = $('start-demo');
   if (demo) demo.disabled = state.testBusy;
@@ -808,10 +888,13 @@ function renderTestDrawer() {
   const active = document.activeElement;
   const keepSearch = !!(active && active.id === 'model-search');
   const caret = keepSearch ? [active.selectionStart, active.selectionEnd] : null;
+  const creditInfo = creditsInfo();
+  const creditsBanner = serverConfig && serverConfig.has_key && !state.keyEdit ? creditsBannerHtml(creditInfo) : '';
   const keySection = serverConfig && serverConfig.has_key && !state.keyEdit
-    ? '<div class="key-ok"><span class="b">✓</span><span>' + esc(t('test.keyStored', { masked: serverConfig.masked || t('test.keyConfigured') })) + '</span><button class="btn ghost" data-action="edit-key" style="margin-left:auto">' + esc(t('controls.change')) + '</button><button class="btn ghost" data-action="clear-key">' + esc(t('controls.remove')) + '</button></div>'
+    ? '<div class="key-ok"><span class="b">✓</span><span>' + esc(t('test.keyStored', { masked: serverConfig.masked || t('test.keyConfigured') })) + '</span>' + creditsChipHtml(creditInfo) + '<button class="btn ghost" data-action="edit-key" style="margin-left:auto">' + esc(t('controls.change')) + '</button><button class="btn ghost" data-action="clear-key">' + esc(t('controls.remove')) + '</button></div>'
     : '<div class="key-callout"><div class="key-callout-title">' + esc(state.keyEdit ? t('test.keyTitleEdit') : t('test.keyTitleEnter')) + '</div><p>' + t('test.keyHelp') + '</p><div class="key-row"><input type="password" id="key-input" placeholder="sk-or-v1-…" value="' + esc(state.keyDraft) + '" autocomplete="off"><button class="btn" data-action="save-key">' + esc(t('test.saveKey')) + '</button>' + (serverConfig && serverConfig.has_key ? '<button class="btn" data-action="cancel-key">' + esc(t('controls.cancel')) + '</button>' : '') + '</div></div>';
   body.innerHTML = keySection
+    + creditsBanner
     + '<p class="hint" style="margin:0 0 14px">' + esc(serverConfig ? (serverConfig.has_key ? t('test.openRouter', { url: serverConfig.base_url }) : t('test.noKey')) : t('app.serverContact')) + '</p>'
     + '<div class="field"><label for="model-search">' + esc(t('test.pickMax')) + '</label><div class="search-wrap"><input type="search" id="model-search" placeholder="' + esc(t('test.searchModel')) + '" value="' + esc(state.search) + '"><button type="button" class="search-clear" id="model-search-clear" aria-label="' + esc(t('test.clearSearch')) + '" title="' + esc(t('test.clearSearch')) + '"' + (state.search ? '' : ' hidden') + '>✕</button></div></div>'
     + '<div class="model-list" id="model-list"></div>'
@@ -821,8 +904,10 @@ function renderTestDrawer() {
     + '<div class="field" style="margin:0"><label for="opt-corr">' + esc(t('test.maxCorr')) + infoIcon(t('test.corrInfo')) + '</label><input type="number" id="opt-corr" value="3" min="0" max="10"></div>'
     + '<div class="field" style="margin:0"><label for="opt-temp">' + esc(t('test.temp')) + infoIcon(t('test.tempInfo')) + '</label><input type="number" id="opt-temp" value="0.2" min="0" max="2" step="0.1"></div>'
     + '</div></div>'
-    + '<button class="btn primary" id="start-test" style="width:100%">' + esc(t('test.start', { count: state.picked.size })) + '</button>'
-    + (serverConfig && !serverConfig.has_key ? '<button class="btn" id="start-demo" style="width:100%;margin-top:8px">' + esc(t('test.startDemo')) + '</button>' : '')
+    + '<button class="btn primary" id="start-test" style="width:100%">' + esc(startButtonLabel(creditInfo)) + '</button>'
+    + (creditInfo.empty ? '<p class="credit-hint">' + esc(t('credits.emptyHint')) + '</p>' : '')
+    + (creditInfo.low ? '<p class="credit-hint">' + esc(t('credits.estimateHint')) + '</p>' : '')
+    + (serverConfig && (!serverConfig.has_key || creditInfo.empty) ? '<button class="btn" id="start-demo" style="width:100%;margin-top:8px">' + esc(t('test.startDemo')) + '</button>' : '')
     + (state.testError ? '<div class="test-error">' + esc(translateServerError(state.testError)) + '</div>' : '')
     + '<div id="job-box"></div>'
     + '<div class="reset-area" id="reset-area"></div>';
@@ -950,7 +1035,10 @@ function refreshServerConfig() {
     }
     modelCatalog = [];
     catalogError = null;
-  }).then(() => renderTestDrawer()).catch(() => {});
+  }).then(() => {
+    renderTestDrawer();
+    if (!$('test-drawer').hidden) refreshCredits();
+  }).catch(() => {});
 }
 
 function doReset() {
@@ -1097,10 +1185,11 @@ document.addEventListener('click', event => {
     $('test-drawer').hidden = false;
     $('overlay').hidden = false;
     renderTestDrawer();
+    refreshCredits();
     return;
   }
   if (event.target.closest('#close-test')) { closeDrawers(); return; }
-  if (event.target.closest('#start-test')) { if (!state.testBusy && state.picked.size) startTest(false); return; }
+  if (event.target.closest('#start-test')) { if (!state.testBusy && state.picked.size && !creditsInfo().empty) startTest(false); return; }
   if (event.target.closest('#start-demo')) { if (!state.testBusy) startTest(true); return; }
   const action = event.target.closest('[data-action]');
   if (action) {
@@ -1117,6 +1206,10 @@ document.addEventListener('click', event => {
       saveKey('');
     } else if (name === 'save-key') {
       saveKey(state.keyDraft.trim());
+    } else if (name === 'refresh-credits') {
+      refreshCredits();
+    } else if (name === 'start-anyway') {
+      if (!state.testBusy && state.picked.size && !creditsInfo().empty) startTest(false);
     } else if (name === 'reset-arm') {
       state.resetArmed = true;
       renderReset();
