@@ -306,6 +306,15 @@ details.code-details summary { cursor: pointer; color: var(--muted); font-size: 
   width: 100%; background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
   border-radius: 9px; padding: 8px 10px; font: inherit; font-size: .88rem;
 }
+.search-wrap { position: relative; }
+.search-wrap input[type="search"] { padding-right: 34px; }
+.search-wrap input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.search-clear {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  border: none; background: none; cursor: pointer; color: var(--muted);
+  font-size: .9rem; line-height: 1; padding: 5px 6px; border-radius: 6px;
+}
+.search-clear:hover { color: var(--bad); background: var(--panel); }
 .model-list { max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: 9px; }
 .model-list label { display: flex; gap: 10px; align-items: center; padding: 8px 12px; cursor: pointer; border-bottom: 1px solid var(--line); font-size: .86rem; }
 .model-list label:last-child { border-bottom: none; }

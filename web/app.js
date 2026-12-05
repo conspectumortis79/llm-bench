@@ -813,7 +813,7 @@ function renderTestDrawer() {
     : '<div class="key-callout"><div class="key-callout-title">' + esc(state.keyEdit ? t('test.keyTitleEdit') : t('test.keyTitleEnter')) + '</div><p>' + t('test.keyHelp') + '</p><div class="key-row"><input type="password" id="key-input" placeholder="sk-or-v1-…" value="' + esc(state.keyDraft) + '" autocomplete="off"><button class="btn" data-action="save-key">' + esc(t('test.saveKey')) + '</button>' + (serverConfig && serverConfig.has_key ? '<button class="btn" data-action="cancel-key">' + esc(t('controls.cancel')) + '</button>' : '') + '</div></div>';
   body.innerHTML = keySection
     + '<p class="hint" style="margin:0 0 14px">' + esc(serverConfig ? (serverConfig.has_key ? t('test.openRouter', { url: serverConfig.base_url }) : t('test.noKey')) : t('app.serverContact')) + '</p>'
-    + '<div class="field"><label for="model-search">' + esc(t('test.pickMax')) + '</label><input type="search" id="model-search" placeholder="' + esc(t('test.searchModel')) + '" value="' + esc(state.search) + '"></div>'
+    + '<div class="field"><label for="model-search">' + esc(t('test.pickMax')) + '</label><div class="search-wrap"><input type="search" id="model-search" placeholder="' + esc(t('test.searchModel')) + '" value="' + esc(state.search) + '"><button type="button" class="search-clear" id="model-search-clear" aria-label="' + esc(t('test.clearSearch')) + '" title="' + esc(t('test.clearSearch')) + '"' + (state.search ? '' : ' hidden') + '>✕</button></div></div>'
     + '<div class="model-list" id="model-list"></div>'
     + '<div class="picked-chips" id="picked-chips"></div>'
     + '<div class="field" style="margin-top:14px"><label>' + esc(t('test.options')) + '</label><div class="opts">'
@@ -1165,6 +1165,15 @@ document.addEventListener('change', event => {
 });
 
 document.addEventListener('click', event => {
+  if (event.target.closest('#model-search-clear')) {
+    state.search = '';
+    const input = $('model-search');
+    input.value = '';
+    $('model-search-clear').hidden = true;
+    renderModelList();
+    input.focus();
+    return;
+  }
   const unpick = event.target.closest('[data-unpick]');
   if (unpick) {
     state.picked.delete(unpick.dataset.unpick);
@@ -1176,6 +1185,7 @@ document.addEventListener('input', event => {
   if (event.target.id === 'key-input') state.keyDraft = event.target.value;
   if (event.target.id === 'model-search') {
     state.search = event.target.value;
+    $('model-search-clear').hidden = !state.search;
     renderModelList();
   }
 });
