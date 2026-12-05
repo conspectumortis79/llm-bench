@@ -343,6 +343,8 @@ function showTip(icon) {
   if (left + tr.width > innerWidth - 8) left = innerWidth - 8 - tr.width;
   if (left < 8) left = 8;
   if (top < 8) top = ir.bottom + 8;
+  if (top + tr.height > innerHeight - 8) top = innerHeight - 8 - tr.height;
+  if (top < 8) top = 8;
   tip.style.left = left + 'px';
   tip.style.top = top + 'px';
   activeTip = tip;
@@ -579,7 +581,7 @@ function renderLive(models, runs) {
     }
     const task = found.task;
     return '<div class="live-panel">' + head
-      + '<div class="stage"><iframe sandbox="allow-scripts" srcdoc="' + esc(task.final_code) + '" title="' + esc(m) + '"></iframe></div>'
+      + '<div class="stage">' + (task.shots && task.shots.a ? '<img class="stage-poster" src="' + esc(task.shots.a) + '" alt="">' : '') + '<iframe sandbox="allow-scripts" srcdoc="' + esc(task.final_code) + '" title="' + esc(m) + '"></iframe></div>'
       + '<div class="live-stats"><span>' + t('task.tokensShort', { count: fmt(task.tokens.total) }) + '</span><span>' + fmt(task.duration_s, 0) + ' s</span><span>' + fmt(task.fps, 0) + ' FPS</span><span>' + t('task.codeShort', { value: typeof task.static_quality === 'number' ? task.static_quality : '–' }) + '</span></div>'
       + '</div>';
   }).join('') || '<div class="empty">' + esc(t('common.empty')) + '</div>';
