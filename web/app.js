@@ -462,14 +462,18 @@ function hideTip() {
     activeTip.style.display = '';
     activeTip.style.left = '';
     activeTip.style.top = '';
+    if (activeTip._origin) activeTip._origin.appendChild(activeTip);
     activeTip = null;
   }
 }
 
 function showTip(icon) {
-  const tip = icon.querySelector('.tip');
+  const tip = icon._tip || icon.querySelector('.tip');
   if (!tip) return;
   hideTip();
+  icon._tip = tip;
+  tip._origin = icon;
+  document.body.appendChild(tip);
   tip.style.display = 'block';
   tip.style.left = '0px';
   tip.style.top = '0px';
@@ -490,7 +494,7 @@ function showTip(icon) {
 document.addEventListener('mouseover', event => {
   const icon = event.target.closest('.info');
   if (icon) showTip(icon);
-  else hideTip();
+  else if (!event.target.closest('.tip')) hideTip();
 });
 document.addEventListener('focusin', event => {
   const icon = event.target.closest('.info');
@@ -760,6 +764,7 @@ function drawerContext() {
 
 function renderDrawer() {
   if (!state.drawer) return;
+  hideTip();
   const { run, task } = drawerContext();
   if (!run || !task) {
     closeDrawers();
@@ -1036,6 +1041,7 @@ function renderReset() {
 
 function renderTestDrawer() {
   if ($('test-drawer').hidden) return;
+  hideTip();
   const body = $('test-body');
   if (!SERVED) {
     body.innerHTML = '<p class="hint">' + t('test.fileHelp') + '</p>';
@@ -1060,9 +1066,9 @@ function renderTestDrawer() {
     + '<div class="gcards">' + groupCardsHtml() + '</div>'
     + '<p class="gsummary">' + groupSummaryHtml() + '</p></div>';
   const controlHtml = '<div class="field" style="margin-top:14px"><label>' + esc(t('test.options')) + '</label><div class="opts">'
-    + '<div class="field" style="margin:0"><label for="opt-quick">' + esc(t('test.quick')) + (wide ? '' : infoIcon(t('test.quickInfo'))) + '</label><select id="opt-quick"><option value="1">' + esc(t('test.quickYes')) + '</option><option value="0" selected>' + esc(t('test.quickNo')) + '</option></select></div>'
-    + '<div class="field" style="margin:0"><label for="opt-corr">' + esc(t('test.maxCorr')) + (wide ? '' : infoIcon(t('test.corrInfo'))) + '</label><input type="number" id="opt-corr" value="3" min="0" max="10"></div>'
-    + '<div class="field" style="margin:0"><label for="opt-temp">' + esc(t('test.temp')) + (wide ? '' : infoIcon(t('test.tempInfo'))) + '</label><input type="number" id="opt-temp" value="0.2" min="0" max="2" step="0.1"></div>'
+    + '<div class="field" style="margin:0"><label for="opt-quick">' + esc(t('test.quick')) + infoIcon(t('test.quickInfo')) + '</label><select id="opt-quick"><option value="1">' + esc(t('test.quickYes')) + '</option><option value="0" selected>' + esc(t('test.quickNo')) + '</option></select></div>'
+    + '<div class="field" style="margin:0"><label for="opt-corr">' + esc(t('test.maxCorr')) + infoIcon(t('test.corrInfo')) + '</label><input type="number" id="opt-corr" value="3" min="0" max="10"></div>'
+    + '<div class="field" style="margin:0"><label for="opt-temp">' + esc(t('test.temp')) + infoIcon(t('test.tempInfo')) + '</label><input type="number" id="opt-temp" value="0.2" min="0" max="2" step="0.1"></div>'
     + '</div></div>'
     + '<button class="btn primary" id="start-test" style="width:100%">' + esc(startButtonLabel(creditInfo)) + '</button>'
     + (creditInfo.empty ? '<p class="credit-hint">' + esc(t('credits.emptyHint')) + '</p>' : '')

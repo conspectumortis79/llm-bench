@@ -85,7 +85,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 24px; }
   color: var(--muted); font-size: .68rem; font-style: normal; cursor: help;
   position: relative; vertical-align: 1px; margin-left: 5px; flex: none;
 }
-.info .tip {
+.tip {
   display: none; position: fixed; left: 0; top: 0; width: 260px; max-width: calc(100vw - 16px);
   white-space: pre-line; overflow-wrap: break-word;
   background: var(--panel-2); border: 1px solid var(--line); border-radius: 9px;
@@ -337,6 +337,8 @@ details.code-details summary { cursor: pointer; color: var(--muted); font-size: 
 }
 .sc-head { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: .9rem; padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
 .sc-head .st { margin-left: auto; font-weight: 400; font-size: .74rem; color: var(--muted); }
+.sidecar .opts .field > label { display: flex; align-items: center; gap: 4px; font-size: .72rem; }
+.sidecar .opts .field > label .info { margin-left: 0; flex: none; }
 .sc-chips { margin-top: 0; margin-bottom: 12px; }
 .picked {
   display: inline-flex; align-items: center; gap: 7px;
