@@ -11,7 +11,7 @@ RUN npm ci --omit=dev
 
 COPY bench.py checker.mjs quality.mjs eslint.config.mjs tasks.py ./
 COPY LICENSE ./
-COPY web/index.html web/style.css web/app.js web/i18n.js web/favicon.svg ./web/
+COPY web/index.html web/style.css web/app.js web/i18n.js web/favicon.svg web/favicon.ico ./web/
 
 EXPOSE 8790
 

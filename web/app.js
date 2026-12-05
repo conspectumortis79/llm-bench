@@ -355,7 +355,9 @@ document.addEventListener('focusin', event => {
 document.addEventListener('focusout', event => {
   if (event.target.closest('.info')) hideTip();
 });
-document.addEventListener('scroll', hideTip, true);
+document.addEventListener('scroll', () => {
+  if (activeTip) hideTip();
+}, true);
 
 function metricSuffix(key, stats, value) {
   if (value === null || value === undefined) return '';
@@ -783,6 +785,7 @@ function renderReset() {
 }
 
 function renderTestDrawer() {
+  if ($('test-drawer').hidden) return;
   const body = $('test-body');
   if (!SERVED) {
     body.innerHTML = '<p class="hint">' + t('test.fileHelp') + '</p>';
