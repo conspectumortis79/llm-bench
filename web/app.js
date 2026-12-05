@@ -838,12 +838,17 @@ function openDrawer(runId, taskId) {
   renderDrawer();
 }
 
-function closeDrawers() {
-  state.drawer = null;
-  $('drawer').hidden = true;
+function closeTestWindow() {
   $('test-drawer').hidden = true;
   $('test-sidecar').hidden = true;
   $('test-sidecar').innerHTML = '';
+  if ($('drawer').hidden) $('overlay').hidden = true;
+}
+
+function closeDrawers() {
+  state.drawer = null;
+  $('drawer').hidden = true;
+  closeTestWindow();
   $('overlay').hidden = true;
 }
 
@@ -1095,10 +1100,7 @@ function pollJob() {
       state.lastFinishedJob = state.job.id;
       if (!state.job.cancel_requested) {
         state.tab = 'overview';
-        if (!$('test-drawer').hidden) {
-          $('test-drawer').hidden = true;
-          if ($('drawer').hidden) $('overlay').hidden = true;
-        }
+        if (!$('test-drawer').hidden) closeTestWindow();
       }
       reloadData(Object.keys(state.job.models));
       showToast(t('toast.done'));
