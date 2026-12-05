@@ -1,0 +1,29 @@
+{
+  "name": "llm-code-benchmark",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "scripts": {
+    "quality": "node quality.mjs"
+  },
+  "dependencies": {
+    "@eslint/js": "^10.0.1",
+    "axe-core": "^4.14.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-html": "^8.2.1",
+    "eslint-plugin-no-unsanitized": "^4.1.5",
+    "eslint-plugin-sonarjs": "^4.2.3",
+    "globals": "^17.15.0",
+    "html-validate": "^11.25.0",
+    "jscpd": "^5.4.3",
+    "postcss-html": "^2.0.1",
+    "prettier": "^3.10.2",
+    "stylelint": "^18.2.0",
+    "stylelint-config-recommended": "^19.1.0"
+  },
+  "license": "MIT",
+  "author": "Panagiotis Michailidis"
+}

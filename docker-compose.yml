@@ -1,0 +1,13 @@
+services:
+  llmbench:
+    build: .
+    ports:
+      - "8790:8790"
+    environment:
+      LLMBENCH_DATA_DIR: /data
+    volumes:
+      - llmbench-data:/data
+    restart: unless-stopped
+
+volumes:
+  llmbench-data:

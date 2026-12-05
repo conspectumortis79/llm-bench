@@ -1,0 +1,9 @@
+data.js
+results/
+web/shots/
+config.json
+models_cache.json
+__pycache__/
+*.pyc
+.DS_Store
+node_modules/

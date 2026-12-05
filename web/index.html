@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM Code-Benchmark</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='8' height='8' rx='1.5' fill='%2360a5fa'/%3E%3Crect x='8' y='8' width='8' height='8' rx='1.5' fill='%2360a5fa'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="bar-inner topbar-inner">
+    <div class="brand"><span class="logo">▚</span><span data-i18n="app.title">LLM Code-Benchmark</span></div>
+    <div class="top-meta" id="top-meta"></div>
+    <select class="lang-select" id="lang-select" aria-label="Sprache">
+      <option value="de">Deutsch</option>
+      <option value="en">English</option>
+      <option value="es">Español</option>
+    </select>
+    <button class="btn primary" id="open-test">Neuer Test</button>
+  </div>
+</header>
+<nav class="tabs" id="tabs" role="tablist" aria-label="Bereiche">
+  <div class="bar-inner tabs-inner">
+    <button role="tab" data-tab="overview" aria-selected="true" data-i18n="tabs.overview">Übersicht</button>
+    <button role="tab" data-tab="compare" aria-selected="false" data-i18n="tabs.compare">Vergleich</button>
+    <button role="tab" data-tab="tasks" aria-selected="false" data-i18n="tabs.tasks">Aufgaben</button>
+    <button role="tab" data-tab="live" aria-selected="false" data-i18n="tabs.live">Live</button>
+    <button role="tab" data-tab="runs" aria-selected="false" data-i18n="tabs.runs">Verlauf</button>
+  </div>
+</nav>
+<div class="toolbar">
+  <div class="bar-inner toolbar-inner">
+    <span class="toolbar-label" data-i18n="toolbar.label">Modelle im Vergleich:</span>
+    <div class="chips" id="chips"></div>
+    <span class="reset-area inline" id="reset-area-main"></span>
+  </div>
+</div>
+<main>
+  <section class="view panel empty-card" id="empty" hidden>
+    <h2 data-i18n="app.noDataTitle">Noch keine Ergebnisse</h2>
+    <p id="empty-served" data-i18n="app.noDataServed" hidden></p>
+    <div id="empty-file" hidden>
+      <p data-i18n="app.noDataStart">Starte einen Testlauf:</p>
+      <pre class="code">python3 bench.py run --model gpt-4o-mini
+python3 bench.py demo</pre>
+      <p class="hint" data-i18n="app.noDataReload">Danach diese Seite neu laden.</p>
+    </div>
+  </section>
+  <section class="view" id="view-overview" role="tabpanel">
+    <div class="view-head">
+      <h2 data-i18n="overview.title">Übersicht</h2>
+      <p class="sub" data-i18n="overview.sub"></p>
+      <p class="intro" data-i18n="overview.intro"></p>
+    </div>
+    <div class="callouts" id="callouts"></div>
+    <div class="overview-grid">
+      <div class="panel">
+        <h3 data-i18n="overview.lbTitle">Rangliste nach Qualitätsfaktor</h3>
+        <p class="hint" data-i18n="overview.lbHint"></p>
+        <div id="leaderboard"></div>
+      </div>
+      <div class="panel scatter-wrap">
+        <h3 data-i18n="overview.scatterTitle">Effektivpreis vs. Qualitätsfaktor</h3>
+        <div id="scatter"></div>
+        <p class="hint" data-i18n="overview.scatterHint"></p>
+      </div>
+    </div>
+  </section>
+  <section class="view" id="view-compare" role="tabpanel" hidden>
+    <div class="view-head">
+      <h2 data-i18n="compare.title">Vergleich</h2>
+      <p class="sub" data-i18n="compare.sub"></p>
+    </div>
+    <div class="compare-tools">
+      <span class="legend" style="margin:0" data-i18n="compare.legend"></span>
+    </div>
+    <div class="panel table-panel"><table id="compare"></table></div>
+  </section>
+  <section class="view" id="view-tasks" role="tabpanel" hidden>
+    <div class="view-head">
+      <h2 data-i18n="tasks.title">Aufgaben</h2>
+      <p class="sub" data-i18n="tasks.sub"></p>
+    </div>
+    <div class="panel table-panel"><table class="matrix" id="matrix"></table></div>
+  </section>
+  <section class="view" id="view-live" role="tabpanel" hidden>
+    <div class="view-head">
+      <h2 data-i18n="live.title">Live-Vergleich</h2>
+      <p class="sub" data-i18n="live.sub"></p>
+    </div>
+    <div class="field" style="max-width:340px">
+      <label for="live-task" data-i18n="live.task">Aufgabe</label>
+      <select id="live-task"></select>
+    </div>
+    <p class="hint" id="live-note" style="margin:0 0 12px"></p>
+    <div class="live-grid" id="live-grid"></div>
+  </section>
+  <section class="view" id="view-runs" role="tabpanel" hidden>
+    <div class="view-head">
+      <h2 data-i18n="runs.title">Verlauf</h2>
+      <p class="sub" data-i18n="runs.sub"></p>
+    </div>
+    <div class="panel table-panel"><table class="runs-table" id="runs"></table></div>
+  </section>
+</main>
+<footer>
+  <div class="footer-inner">
+    <span id="server-info"></span>
+    <span data-i18n="footer.legend"></span>
+  </div>
+</footer>
+<div class="overlay" id="overlay" hidden></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="Aufgabendetail" hidden>
+  <div class="drawer-head" id="drawer-head"></div>
+  <div class="drawer-tabs" id="drawer-tabs" role="tablist">
+    <button role="tab" data-dtab="result" aria-selected="true" data-i18n="drawer.tabResult">Ergebnis</button>
+    <button role="tab" data-dtab="metrics" aria-selected="false" data-i18n="drawer.tabMetrics">Kennzahlen</button>
+    <button role="tab" data-dtab="attempts" aria-selected="false" data-i18n="drawer.tabAttempts">Versuche</button>
+    <button role="tab" data-dtab="code" aria-selected="false" data-i18n="drawer.tabCode">Code</button>
+  </div>
+  <div class="drawer-body" id="drawer-body"></div>
+  <div class="drawer-foot" id="drawer-foot"></div>
+</aside>
+<aside class="drawer" id="test-drawer" role="dialog" aria-modal="true" aria-label="Neuer Test" hidden>
+  <div class="drawer-head">
+    <h3 data-i18n="test.title">Neuer Test</h3>
+    <button class="btn ghost x" id="close-test" data-i18n="controls.close">Schließen ✕</button>
+  </div>
+  <div class="drawer-body" id="test-body"></div>
+</aside>
+<div class="toast" id="toast" hidden></div>
+<script src="../data.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

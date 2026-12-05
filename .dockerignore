@@ -1,0 +1,11 @@
+results
+web/shots
+data.js
+config.json
+models_cache.json
+__pycache__
+node_modules
+.git
+README.md
+Dockerfile
+docker-compose.yml
