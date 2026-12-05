@@ -292,6 +292,15 @@ details.code-details summary { cursor: pointer; color: var(--muted); font-size: 
 .model-list label:last-child { border-bottom: none; }
 .model-list label:hover { background: var(--panel-2); }
 .model-list .mini { color: var(--muted); font-size: .74rem; }
+.picked-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.picked {
+  display: inline-flex; align-items: center; gap: 7px;
+  border: 1px solid var(--c); border-radius: 999px;
+  background: var(--panel-2); padding: 4px 10px; font-size: .8rem;
+}
+.picked .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c); flex: none; }
+.picked .x { cursor: pointer; color: var(--muted); border: none; background: none; font-size: .85rem; padding: 0 2px; }
+.picked .x:hover { color: var(--bad); }
 .opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .job-row { padding: 10px 0; border-bottom: 1px solid var(--line); }
 .job-row .h { display: flex; align-items: center; gap: 8px; font-size: .86rem; font-weight: 600; }

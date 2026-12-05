@@ -375,7 +375,7 @@ without additional lint hints.
 - `securityHigh`, `complexity`, `duplication`, `a11y`, `fps`, `longTasks`
 - `success`, `firstTry`, `corrections`
 - `tokens` (avg per task), `tokensTotal` (sum across all tasks and runs),
-  `time`, `speed`
+  `time`, `timeTotal` (sum of duration_s across all tasks and runs), `speed`
 - `raw`, `eff`, `rework`, `cost`, `costTotal`, `costSuccess`, `factor`
 
 ### Overview and token scatter
@@ -386,11 +386,13 @@ output), a ranking by quality factor and a scatter plot:
 ```text
 x = quality_factor_model in %
 y = tokensTotal = sum of all prompt and output tokens across all tasks and runs
-point label = costTotal = sum of all task costs in $ across all runs
+point label = name · costTotal ($) · timeTotal (s)
+costTotal = sum of all task costs in $ across all runs
+timeTotal = sum of duration_s across all tasks and runs, in seconds
 ```
 
-All points are equal size; the cost stands as a label at the point (right, or left when
-near the edge). The target zone bottom right marks high quality (factor ≥ 90%) with low
+All points are equal size; name, total cost and total duration stand as one label at the
+point (right, or left when near the edge), placed without overlap. The target zone bottom right marks high quality (factor ≥ 90%) with low
 token usage (≤ half of the axis maximum). Bottom right = efficient: good quality with
 few tokens. The hover tooltip names factor, tokens sum and total cost.
 

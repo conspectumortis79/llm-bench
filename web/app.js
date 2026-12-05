@@ -270,6 +270,7 @@ function modelStats(model, runs) {
     corrections: mean(tasks.map(task => task.corrections)),
     tokens: mean(tasks.map(task => task.tokens.total)),
     tokensTotal: tasks.reduce((sum, task) => sum + (task.tokens?.total || 0), 0),
+    timeTotal: tasks.reduce((sum, task) => sum + (task.duration_s || 0), 0),
     time: mean(tasks.map(task => task.duration_s)),
     speed: mean(tasks.map(task => task.tokens_per_s)),
     raw: econ.rawCostPerMtok,
@@ -452,8 +453,8 @@ function renderScatter(models, statsMap) {
   const ordered = [...points].sort((a, b) => y(a.tokensTotal) - y(b.tokensTotal));
   for (const p of ordered) {
     const cx = x(p.factor), cy = y(p.tokensTotal), r = 10;
-    s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r.toFixed(1) + '" fill="' + colorOf[p.model] + '" fill-opacity=".28" stroke="' + colorOf[p.model] + '" stroke-width="2"><title>' + esc(p.model) + ': ' + fmt(p.factor, 0) + ' %, ' + fmt(p.tokensTotal) + ' Tokens, ' + money(p.costTotal, 4) + '</title></circle>';
-    const label = p.model.split('/').pop() + ' · ' + money(p.costTotal, 4);
+    s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r.toFixed(1) + '" fill="' + colorOf[p.model] + '" fill-opacity=".28" stroke="' + colorOf[p.model] + '" stroke-width="2"><title>' + esc(p.model) + ': ' + fmt(p.factor, 0) + ' %, ' + fmt(p.tokensTotal) + ' Tokens, ' + money(p.costTotal, 4) + ', ' + fmt(p.timeTotal, 0) + ' s</title></circle>';
+    const label = p.model.split('/').pop() + ' · ' + money(p.costTotal, 4) + ' · ' + fmt(p.timeTotal, 0) + ' s';
     const w = label.length * 6.2, h = 14;
     const candidates = [
       { left: cx - w / 2, top: cy - r - 8 - h, anchor: 'middle' },
@@ -742,6 +743,13 @@ function renderModelList() {
   }
   const demo = $('start-demo');
   if (demo) demo.disabled = state.testBusy;
+  const chips = $('picked-chips');
+  if (chips) {
+    chips.innerHTML = [...state.picked].map(id =>
+      '<span class="picked" style="--c:' + (colorOf[id] || '#60a5fa') + '"><span class="dot"></span>' + esc(id)
+      + '<button class="x" data-unpick="' + esc(id) + '" aria-label="' + esc(t('controls.remove')) + '" title="' + esc(t('controls.remove')) + '">✕</button></span>'
+    ).join('');
+  }
 }
 
 function renderJob() {
@@ -801,6 +809,7 @@ function renderTestDrawer() {
     + '<p class="hint" style="margin:0 0 14px">' + esc(serverConfig ? (serverConfig.has_key ? t('test.openRouter', { url: serverConfig.base_url }) : t('test.noKey')) : t('app.serverContact')) + '</p>'
     + '<div class="field"><label for="model-search">' + esc(t('test.pickMax')) + '</label><input type="search" id="model-search" placeholder="' + esc(t('test.searchModel')) + '" value="' + esc(state.search) + '"></div>'
     + '<div class="model-list" id="model-list"></div>'
+    + '<div class="picked-chips" id="picked-chips"></div>'
     + '<div class="field" style="margin-top:14px"><label>' + esc(t('test.options')) + '</label><div class="opts">'
     + '<div class="field" style="margin:0"><label for="opt-quick">' + esc(t('test.quick')) + infoIcon(t('test.quickInfo')) + '</label><select id="opt-quick"><option value="1">' + esc(t('test.quickYes')) + '</option><option value="0">' + esc(t('test.quickNo')) + '</option></select></div>'
     + '<div class="field" style="margin:0"><label for="opt-corr">' + esc(t('test.maxCorr')) + infoIcon(t('test.corrInfo')) + '</label><input type="number" id="opt-corr" value="3" min="0" max="10"></div>'
@@ -1145,6 +1154,14 @@ document.addEventListener('change', event => {
   if (pick) {
     if (pick.checked) state.picked.add(pick.dataset.pick);
     else state.picked.delete(pick.dataset.pick);
+    renderModelList();
+  }
+});
+
+document.addEventListener('click', event => {
+  const unpick = event.target.closest('[data-unpick]');
+  if (unpick) {
+    state.picked.delete(unpick.dataset.unpick);
     renderModelList();
   }
 });

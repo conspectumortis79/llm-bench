@@ -11,8 +11,8 @@ The interface is organized into five tabs: Overview, Compare, Tasks, Live, Histo
 
 **Overview** – callouts (best quality, best effective price, fastest output),
 a ranking by quality factor and a scatter plot of token usage vs. quality factor:
-equal point sizes, total cost in $ as a label at each point, target zone bottom right
-(high quality with few tokens):
+equal point sizes, total cost in $ and total duration in s as a label at each point,
+target zone bottom right (high quality with few tokens):
 
 ![Overview with ranking and token scatter](docs/screenshot-uebersicht.png)
 
@@ -223,12 +223,14 @@ remain unchanged.
 - Five tabs: Overview, Compare, Tasks, Live, History; model chips in the toolbar select
   any number of tested LLMs for all views, selection is persisted
 - Overview: callouts, ranking by quality factor and token scatter
-  (tokens sum vs. factor, total cost as label at the point, equal point sizes, target zone)
+  (tokens sum vs. factor, total cost and total duration as label at the point,
+  equal point sizes, target zone)
 - Test drawer ("New test", right) with searchable model dropdown (OpenRouter catalog,
-  max. 4 at once), options (quick check, max corrections, temperature – each with an
-  ⓘ explanation), live progress per model (pulsing dot, animated bar) and automatic
-  reloading of results; after successful completion the drawer closes and the overview
-  shows the new results
+  max. 4 at once); the selected models stay visible as removable chips regardless of
+  search filter or scroll position, options (quick check, max corrections, temperature –
+  each with an ⓘ explanation), live progress per model (pulsing dot, animated bar) and
+  automatic reloading of results; after successful completion the drawer closes and the
+  overview shows the new results
 - Compare: grouped, collapsible table with all metrics, including the tool metrics
   (lint errors/warnings per 1000 lines, security high, complexity hints, duplication);
   best value marked green
