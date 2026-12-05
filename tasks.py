@@ -1,3 +1,5 @@
+from pathlib import Path
+
 SYSTEM_PROMPT = (
     "You are an expert creative coder specializing in smooth, visually polished HTML5 canvas animations. "
     "Follow the specification exactly."
@@ -67,6 +69,137 @@ TASKS = [
             "and the nest visibly expands outward with every delivered crumb while new chambers appear "
             "inside it. Carrying ants leave fading pheromone trails, food respawns so the colony never "
             "runs out, and the scene keeps working in a continuous loop without resets"
+        ),
+    },
+    {
+        "id": "py_sheet",
+        "title": "Tabellen-Engine (Build + Feature)",
+        "lang": "python",
+        "prompt": (
+            "Implement a single-file Python 3 spreadsheet engine (standard library only). Class Sheet with "
+            "set(cell, value) and get(cell). Cells are case-insensitive names like A1; empty cells evaluate to 0. "
+            "Values starting with '=' are formulas: numbers, cell references, operators + - * / with parentheses "
+            "and normal precedence, unary minus, functions SUM(...) and AVG(...) with comma-separated arguments. "
+            "Errors as strings: '#DIV0!' for division by zero, '#CYCLE!' for circular references (direct or "
+            "indirect), '#ERROR!' for malformed formulas. Changing a cell must update all dependents on next get. "
+            "Reply with exactly one complete Python file in a single ```python code block. No explanations "
+            "outside the code block."
+        ),
+        "phases": [
+            {
+                "prompt": (
+                    "Implement a single-file Python 3 spreadsheet engine (standard library only). Class Sheet with "
+                    "set(cell, value) and get(cell). Cells are case-insensitive names like A1; empty cells evaluate to 0. "
+                    "Values starting with '=' are formulas: numbers, cell references, operators + - * / with parentheses "
+                    "and normal precedence, unary minus, functions SUM(...) and AVG(...) with comma-separated arguments. "
+                    "Errors as strings: '#DIV0!' for division by zero, '#CYCLE!' for circular references (direct or "
+                    "indirect), '#ERROR!' for malformed formulas. Changing a cell must update all dependents on next get. "
+                    "Reply with exactly one complete Python file in a single ```python code block. No explanations "
+                    "outside the code block."
+                ),
+            },
+            {
+                "prompt": (
+                    "Extend YOUR previous spreadsheet implementation with: (1) range references like A1:A5 usable "
+                    "inside SUM/AVG, expanding rectangularly; (2) IF(cond, a, b) with comparisons > < >= <= = <> "
+                    "where '=' compares floats with tolerance 1e-9; (3) ranges participate in dependency tracking "
+                    "and cycle detection. All previous behavior must keep working unchanged. Reply with the complete "
+                    "updated Python file in a single ```python code block."
+                ),
+            },
+        ],
+    },
+    {
+        "id": "py_debug",
+        "title": "Legacy-Debugging Tabellen-Engine",
+        "lang": "python",
+        "bugs": ["mutable_default", "late_binding", "indirect_cycle", "shallow_copy", "float_eq", "range_stale"],
+        "prompt": (
+            "The following legacy Python spreadsheet engine is complex and contains several subtle defects "
+            "(shared mutable state, stale caches, closure binding, cycle detection, float comparison, range "
+            "invalidation). Public API: Sheet().set(cell, value) and Sheet().get(cell); formulas start with '='; "
+            "cell refs, ranges inside SUM/AVG, IF with comparisons > < >= <= = <> (float '=' with tolerance 1e-9); "
+            "errors '#DIV0!', '#CYCLE!', '#ERROR!'; empty cells evaluate to 0; case-insensitive cell names; "
+            "dependents update after set. Find and fix ALL defects without changing the public API. Reply with "
+            "the complete corrected Python file in a single ```python code block.\n\n```python\n"
+            + (Path(__file__).resolve().parent / "checks" / "python" / "legacy_sheet.py").read_text(encoding="utf-8")
+            + "\n```"
+        ),
+    },
+    {
+        "id": "php_sheet",
+        "title": "Tabellen-Engine PHP (Build + Feature)",
+        "lang": "php",
+        "prompt": (
+            "Implement a single-file PHP 8 spreadsheet engine (no frameworks, no composer). Class Sheet with "
+            "set(string $cell, mixed $value): void and get(string $cell): mixed. Cells are case-insensitive names "
+            "like A1; empty cells evaluate to 0. Values starting with '=' are formulas: numbers, cell references, "
+            "operators + - * / with parentheses and normal precedence, unary minus, functions SUM(...) and AVG(...) "
+            "with comma-separated arguments. Errors as strings: '#DIV0!' for division by zero, '#CYCLE!' for "
+            "circular references (direct or indirect), '#ERROR!' for malformed formulas. Changing a cell must "
+            "update all dependents on next get. Reply with exactly one complete PHP file in a single ```php code "
+            "block. No explanations outside the code block."
+        ),
+        "phases": [
+            {
+                "prompt": (
+                    "Implement a single-file PHP 8 spreadsheet engine (no frameworks, no composer). Class Sheet with "
+                    "set(string $cell, mixed $value): void and get(string $cell): mixed. Cells are case-insensitive names "
+                    "like A1; empty cells evaluate to 0. Values starting with '=' are formulas: numbers, cell references, "
+                    "operators + - * / with parentheses and normal precedence, unary minus, functions SUM(...) and AVG(...) "
+                    "with comma-separated arguments. Errors as strings: '#DIV0!' for division by zero, '#CYCLE!' for "
+                    "circular references (direct or indirect), '#ERROR!' for malformed formulas. Changing a cell must "
+                    "update all dependents on next get. Reply with exactly one complete PHP file in a single ```php code "
+                    "block. No explanations outside the code block."
+                ),
+            },
+            {
+                "prompt": (
+                    "Extend YOUR previous PHP spreadsheet implementation with: (1) range references like A1:A5 usable "
+                    "inside SUM/AVG, expanding rectangularly; (2) IF(cond, a, b) with comparisons > < >= <= = <> "
+                    "where '=' compares floats with tolerance 1e-9; (3) ranges participate in dependency tracking "
+                    "and cycle detection. All previous behavior must keep working unchanged. Reply with the complete "
+                    "updated PHP file in a single ```php code block."
+                ),
+            },
+        ],
+    },
+    {
+        "id": "php_debug",
+        "title": "Legacy-Debugging PHP Tabellen-Engine",
+        "lang": "php",
+        "bugs": ["static_memo", "ref_closure", "indirect_cycle", "consume_cache", "float_eq", "range_stale"],
+        "prompt": (
+            "The following legacy PHP spreadsheet engine is complex and contains several subtle defects "
+            "(shared static state, stale caches, closure binding, cycle detection, float comparison, range "
+            "invalidation). Public API: (new Sheet())->set($cell, $value) and ->get($cell); formulas start with '='; "
+            "cell refs, ranges inside SUM/AVG, IF with comparisons > < >= <= = <> (float '=' with tolerance 1e-9); "
+            "errors '#DIV0!', '#CYCLE!', '#ERROR!'; empty cells evaluate to 0; case-insensitive cell names; "
+            "dependents update after set. Find and fix ALL defects without changing the public API. Reply with "
+            "the complete corrected PHP file in a single ```php code block.\n\n```php\n"
+            + (Path(__file__).resolve().parent / "checks" / "php" / "legacy_sheet.php").read_text(encoding="utf-8")
+            + "\n```"
+        ),
+    },
+    {
+        "id": "php_refactor",
+        "title": "Refactoring PHP 5.6 → 8.5 (SOLID)",
+        "lang": "php",
+        "solid": True,
+        "prompt": (
+            "Refactor the following chaotic, unreadable PHP 5.6 legacy code into clean, readable, modern PHP 8.5 "
+            "code that follows the SOLID principles completely: single responsibility (small focused classes), "
+            "open/closed (polymorphism instead of type switch chains), Liskov substitution, interface segregation "
+            "(small interfaces), dependency inversion (constructor injection of abstractions, no globals, no "
+            "concrete instantiation inside business classes). Use modern PHP 8 idioms: declare(strict_types=1), "
+            "typed properties/parameters/return types, constructor promotion, match, readonly where useful. "
+            "The behavior must stay EXACTLY identical, including cent rounding (half-up), the proportional "
+            "discount allocation with remainder on the last line, tax rates per category, shipping rules and "
+            "the 15% discount cap. Keep the public facade function calculate_invoice(array $items, string "
+            "$customerType, ?string $coupon = null): array with the same return structure. Reply with exactly "
+            "one complete PHP file in a single ```php code block.\n\n```php\n"
+            + (Path(__file__).resolve().parent / "checks" / "php" / "legacy_invoice.php").read_text(encoding="utf-8")
+            + "\n```"
         ),
     },
 ]

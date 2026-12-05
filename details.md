@@ -24,6 +24,174 @@ aggregates from it.
   or not fully present statics.
 - `–` – value not available.
 
+## Task groups
+
+Tasks are organized in groups. Each group defines what is executed and how it is checked:
+
+- **Physics & Animation** – single-file HTML/Canvas animations, executed in a headless
+  browser. Functional quality, screenshots, FPS, a11y and performance are measured as
+  described in the sections below.
+- **Coding** – single-file Python 3 programs (standard library only), executed against
+  hidden acceptance tests plus a static Python analysis. There is no browser involved,
+  therefore no screenshots, FPS, a11y or performance values, and the Live tab is not
+  offered for this group. The demo mode only supports the physics group.
+
+The group of a task is fixed in `tasks.py`; the Python checkers live in `checks/python/`.
+
+### Coding group: what is developed, extended and debugged
+
+The Coding group currently contains five tasks: two Python and three PHP. Both languages use
+the same spreadsheet specification so results are comparable across languages. All tasks
+require exactly one complete source file per answer; the acceptance tests are **not** part
+of the prompt. Python and PHP results are aggregated together into the Coding group
+(ranking, token scatter, comparison). The PHP checks run on PHP 8.5 (installed via the
+sury repository in the Docker image); the Python checks run on the system Python 3.
+
+#### Task 1 – Spreadsheet engine (build + feature), `py_sheet`
+
+This task runs in two sequential phases. Phase 2 receives the model's own phase-1 code.
+
+**Phase 1 – build.** The model develops a miniature spreadsheet engine from this spec:
+
+- class `Sheet` with `set(cell, value)` and `get(cell)`;
+- case-insensitive cell names (`A1`, `b2`), empty cells evaluate to `0`;
+- values starting with `=` are formulas: numbers, cell references, `+ - * /` with normal
+  precedence, parentheses, unary minus, and `SUM(...)` / `AVG(...)` with comma-separated
+  arguments;
+- error strings: `#DIV0!` (division by zero), `#CYCLE!` (direct or indirect circular
+  references), `#ERROR!` (malformed formula);
+- changing a cell must update all dependent cells on the next `get`.
+
+14 hidden tests check this behavior (plain values, references, recalculation chains,
+SUM/AVG, precedence, parentheses, division by zero, empty references, direct and indirect
+cycles, overwriting formulas, case-insensitivity, unary minus).
+
+**Phase 2 – feature on the own code.** The model extends its previous implementation:
+
+- rectangular range references (`A1:A5`) usable inside `SUM`/`AVG`;
+- `IF(cond, a, b)` with comparisons `> < >= <= = <>`, where `=` compares floats with a
+  tolerance of `1e-9`;
+- ranges participate in dependency tracking and cycle detection;
+- all phase-1 behavior must keep working unchanged.
+
+The phase-2 suite contains the 14 phase-1 tests **plus 8 new tests** (range sums, range
+recalculation, repeated range reads, IF branches, float equality, cycles through ranges).
+Passing phase 2 therefore proves both the new feature and the absence of regressions.
+
+Each phase has its own correction loop: failed tests are reported back to the model
+(names and tracebacks, not the test source) until the suite passes or `max_corrections`
+is exhausted.
+
+#### Task 2 – Legacy debugging, `py_debug`
+
+The prompt contains a ~200-line legacy spreadsheet engine with a fixed public API and
+**six planted defects**. The model must read the complex code, find all defects and fix
+them without changing the API:
+
+| Planted defect | Observable consequence |
+|---|---|
+| Mutable default argument (`cells={}`) | All `Sheet()` instances share one cell dict |
+| Late-binding lambdas in the dependent-refresh loop | After `set`, only the last dependent is refreshed, others stay stale |
+| Cycle detection only checks direct self-reference | Indirect cycles (A→B→C→A) are not reported as `#CYCLE!` |
+| `SUM` consumes/clears the cached range list | A second read of the same range sum returns a wrong value |
+| Float comparison with `==` | `IF(0.1+0.2=0.3,1,2)` takes the wrong branch |
+| Range dependents are not invalidated on `set` | `SUM(A1:A5)` stays stale after a cell inside the range changes |
+
+Grading uses the full 22-test suite plus **6 probe tests**, one per planted defect.
+`debug.fixed / debug.total` (debug precision) records how many of the six defects were
+actually fixed; a fix that breaks previously passing tests lowers the functional score.
+
+#### Tasks 3 and 4 – PHP spreadsheet engine, `php_sheet` and `php_debug`
+
+The PHP tasks mirror the Python tasks with the same specification and the same test
+semantics (14 phase-1 tests, 8 additional phase-2 tests, 6 bug probes), implemented as
+plain PHP scripts without PHPUnit. Each test runs in its own PHP process so that shared
+state defects cannot leak between tests.
+
+`php_sheet` builds and extends a single-file PHP 8 `Sheet` class (no frameworks, no
+composer). `php_debug` delivers a ~290-line legacy PHP engine with six planted defects:
+
+| Planted defect | Observable consequence |
+|---|---|
+| `private static array $shared` for cells | All `Sheet` instances share one cell store |
+| Closures with `use (&$dep)` built in a loop | After `set`, only the last dependent is refreshed |
+| Cycle detection only checks direct self-reference | Indirect cycles are not reported as `#CYCLE!` |
+| `SUM` consumes the cached range list via `array_shift` | A refreshed range sum reads an emptied cache |
+| Float comparison with `==` | `IF(0.1+0.2=0.3,1,2)` takes the wrong branch |
+| Range dependents are not invalidated on `set` | `SUM(A1:A5)` stays stale after a cell inside the range changes |
+
+The PHP static analysis (`checks/php/static_php.php`) uses `php -l` plus the PHP tokenizer:
+unused `use` statements, unused local variables, `== null` / `!= null`, empty catch blocks,
+static properties sharing state across instances, closures capturing loop variables by
+reference, cyclomatic complexity above 10, and security findings (`eval`, shell execution,
+`unserialize`). Duplication, SLOC and the score formula match the Python and JS checkers.
+
+#### Task 5 – PHP refactoring, `php_refactor` (PHP 5.6 → 8.5, SOLID)
+
+The prompt contains a chaotic, unreadable PHP 5.6 legacy invoice calculator (globals,
+`extract()`, nested ifs, magic numbers, duplicated rounding logic, no types). The model must
+refactor it into clean, readable, modern PHP 8.5 code that follows the SOLID principles:
+small focused classes (SRP), polymorphism instead of type-switch chains (OCP), substitutable
+abstractions (LSP), narrow interfaces (ISP), and constructor injection of abstractions
+instead of globals or concrete instantiation inside business classes (DIP). Modern idioms
+are expected: `declare(strict_types=1)`, typed signatures, constructor promotion, `match`,
+`readonly` where useful.
+
+The behavior must stay exactly identical: 12 hidden tests check the public facade
+`calculate_invoice(array $items, string $customerType, ?string $coupon = null): array`
+including half-up cent rounding, proportional discount allocation with the remainder on the
+last line, per-category tax rates, shipping rules and the 15 % discount cap. The legacy
+implementation itself passes these 12 tests, so they measure behavior preservation, not
+style.
+
+**SOLID score.** Because SOLID cannot be proven by tests alone, the static PHP analysis
+computes a heuristic `scores.solid` (0–100) from structural evidence:
+
+| Principle | Heuristic evidence |
+|---|---|
+| SRP | more than one class; no god class (> 8 methods per class) |
+| OCP | interfaces/abstractions present; no long switch/match chains (> 4 arms) |
+| LSP | small interfaces and injectable abstractions (no fat interface > 5 methods) |
+| ISP | interface method counts |
+| DIP | no `global` / `$GLOBALS`; no concrete `new` inside class bodies (exception throws excluded) |
+| Modern PHP | `strict_types`, typed-signature coverage ≥ 80 %, no `extract()` / variable variables |
+
+Each violation deducts from 100 (documented weights in `static_php.php`). For refactoring
+tasks the reported code quality is the mean of the general static score and the SOLID score
+(50/50), so SOLID enters the quality factor, the ranking and the token scatter exactly like
+the other static metrics. The comparison view shows a dedicated `SOLID` column (mean over
+tasks that provide a value), and the task drawer lists the score with its findings.
+
+### Runtime guide on the group cards
+
+Each group card in the "New test" drawer shows a rough runtime guide in **whole minutes,
+rounded up** (`~N min`, e.g. 140 s becomes 3 min) because some models are slower than the
+average. When previous runs exist, the basis is the measured average duration per task of
+that group multiplied by the task count and the number of selected models. Without history
+it falls back to a documented per-group experience value (physics ≈ 25 s/task, coding ≈
+35 s/task, including API time, checks and corrections). The tooltip on the value states
+which basis was used and that the value is rounded up. Real durations depend on the model
+and are only known after a run.
+
+### How coding attempts are graded
+
+- **Functional quality** = `round(100 * passed / total)` of the hidden test suite of the
+  final attempt (for `py_sheet` the final phase). `success` means 100 % passed tests.
+- **Static code quality** comes from `checks/python/static_py.py` (standard-library AST
+  analysis, no external linter). Errors: syntax errors and security findings (`eval`,
+  `exec`, shell execution, unsafe deserialization). Warnings: unused imports, unused
+  local variables, mutable default arguments, `== None` / `!= None`, bare `except:`,
+  `except Exception: pass`, late-binding lambdas in loops, and functions with cyclomatic
+  complexity above 10. Duplication and complexity are measured as in the JS checker.
+  The static score uses the same formula as `quality.mjs` (see below).
+- **Correction loops** are stored per attempt (`phase`, `kind`, `quality`,
+  `static_quality`), plus `corrections`, `first_try` and `static_gain` (static quality of
+  the first versus the final attempt).
+- The **quality factor** keeps the same 60 % functional / 40 % static weighting as the
+  physics group, so coding results appear in the ranking, the token scatter and the
+  comparison table (group "Code": code quality, errors/KLOC, warnings/KLOC, security,
+  complexity, duplication).
+
 ## Functional quality
 
 Functional quality is measured in a headless browser via the Chrome DevTools Protocol.

@@ -9,6 +9,7 @@ import signal
 import socket
 import ssl
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -407,6 +408,217 @@ def run_static_check(html_path):
     return report
 
 
+PY_CHECKS = ROOT / "checks" / "python"
+PHP_CHECKS = ROOT / "checks" / "php"
+
+
+def extract_python(content):
+    match = re.search(r"```python\s*\n(.*?)```", content or "", re.S)
+    return match.group(1) if match else None
+
+
+def extract_php(content):
+    match = re.search(r"```php\s*\n(.*?)```", content or "", re.S)
+    return match.group(1) if match else None
+
+
+def run_python_check(candidate_path, task, phase):
+    debug = bool(task.get("bugs"))
+    harness = PY_CHECKS / ("test_py_debug.py" if debug else "test_py_sheet.py")
+    command = [sys.executable, str(harness), str(candidate_path)]
+    if not debug:
+        command.append(str(phase))
+    report, stderr, duration = run_tool_process(command, 60, 0.1, "Python-Check Timeout")
+    if report is None:
+        return {"passed": 0, "total": 0, "failures": [], "errors": [stderr[-400:] or "Python-Checker ohne Ergebnis"], "duration_s": duration}
+    report["duration_s"] = duration
+    return report
+
+
+def run_python_static(candidate_path):
+    command = [sys.executable, str(PY_CHECKS / "static_py.py"), str(candidate_path)]
+    report, stderr, duration = run_tool_process(command, 60, 0.1, "Python-Statik Timeout")
+    if report is None:
+        return {"ok": False, "error": stderr[-400:] or "Python-Statik ohne Ergebnis", "duration_s": duration}
+    report["duration_s"] = duration
+    return report
+
+
+def run_php_check(candidate_path, task, phase):
+    debug = bool(task.get("bugs"))
+    if task.get("solid"):
+        harness = PHP_CHECKS / "test_php_refactor.php"
+    else:
+        harness = PHP_CHECKS / ("test_php_debug.php" if debug else "test_php_sheet.php")
+    command = ["php", str(harness), str(candidate_path)]
+    if not debug and not task.get("solid"):
+        command.append(str(phase))
+    report, stderr, duration = run_tool_process(command, 120, 0.1, "PHP-Check Timeout")
+    if report is None:
+        return {"passed": 0, "total": 0, "failures": [], "errors": [stderr[-400:] or "PHP-Checker ohne Ergebnis"], "duration_s": duration}
+    report["duration_s"] = duration
+    return report
+
+
+def run_php_static(candidate_path):
+    command = ["php", str(PHP_CHECKS / "static_php.php"), str(candidate_path)]
+    report, stderr, duration = run_tool_process(command, 60, 0.1, "PHP-Statik Timeout")
+    if report is None:
+        return {"ok": False, "error": stderr[-400:] or "PHP-Statik ohne Ergebnis", "duration_s": duration}
+    report["duration_s"] = duration
+    return report
+
+
+def build_python_feedback(report, label, lang="python"):
+    problems = [f"Die Hidden-Tests ({label}) sind nicht vollständig bestanden: {report.get('passed', 0)}/{report.get('total', 0)}."]
+    failed = report.get("failures") or []
+    if failed:
+        problems.append("Fehlgeschlagene Tests: " + ", ".join(failed))
+    for error in (report.get("errors") or [])[:3]:
+        problems.append("Fehler: " + error.strip().splitlines()[-1])
+    return (
+        "\n".join(problems)
+        + f"\n\nAntworte mit dem vollständigen, korrigierten {lang}-Code in einem einzigen ```{lang} Codeblock. "
+        "Keine Erklärungen außerhalb des Codeblocks."
+    )
+
+
+def run_code_task(provider, task, max_corrections, run_id, quick, tag="", progress=None):
+    lang = task.get("lang") or "python"
+    extract = extract_php if lang == "php" else extract_python
+    run_check = run_php_check if lang == "php" else run_python_check
+    run_static = run_php_static if lang == "php" else run_python_static
+    suffix = ".php" if lang == "php" else ".py"
+    phases = task.get("phases") or [{"prompt": task["prompt"]}]
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": phases[0]["prompt"] + OUTPUT_RULE},
+    ]
+    attempts = []
+    corrections = 0
+    last_report = {"passed": 0, "total": 0, "failures": [], "errors": []}
+    for phase_index, phase in enumerate(phases):
+        if phase_index > 0:
+            messages.append({"role": "user", "content": phase["prompt"]})
+        for attempt_index in range(max_corrections + 1):
+            check_cancel()
+            api_started = time.perf_counter()
+            response = provider.chat(messages)
+            api_seconds = time.perf_counter() - api_started
+            check_cancel()
+            code = extract(response["content"])
+            static_report = None
+            if code is None:
+                report = {"passed": 0, "total": 1, "failures": ["code_missing"], "errors": [f"Kein {lang}-Code in der Antwort gefunden"], "duration_s": 0}
+            else:
+                tmp_dir = Path(tempfile.mkdtemp(prefix="llmbench-code-"))
+                candidate = tmp_dir / ("candidate" + suffix)
+                candidate.write_text(code, encoding="utf-8")
+                try:
+                    report = run_check(candidate, task, phase_index + 1)
+                    static_report = run_static(candidate)
+                    if task.get("solid") and static_report.get("ok") and isinstance((static_report.get("scores") or {}).get("solid"), (int, float)):
+                        scores = static_report["scores"]
+                        scores["static"] = round((scores["static"] + scores["solid"]) / 2)
+                finally:
+                    shutil.rmtree(tmp_dir, ignore_errors=True)
+            check_cancel()
+            total = report.get("total") or 0
+            score = round(100 * report.get("passed", 0) / total) if total else 0
+            code_score = static_quality(static_report)
+            attempts.append({
+                "index": attempt_index,
+                "phase": phase_index + 1,
+                "kind": "initial" if attempt_index == 0 else "korrektur",
+                "tokens": response["tokens"],
+                "cost": response.get("cost") or {"usd": None, "source": None},
+                "api_s": round(api_seconds, 2),
+                "check_s": round(report.get("duration_s", 0), 2),
+                "static_s": round((static_report or {}).get("duration_s", 0), 2),
+                "checks": {
+                    "tests_passed": report.get("passed", 0),
+                    "tests_total": total,
+                    "no_errors": score == 100,
+                    "has_content": code is not None,
+                },
+                "quality": score,
+                "fps": 0,
+                "diff_ratio": None,
+                "distinct_colors": None,
+                "load_ms": None,
+                "a11y": empty_a11y(),
+                "performance": empty_performance(),
+                "static_quality": code_score,
+                "static": static_report,
+                "errors": (report.get("failures") or []) + (report.get("errors") or []),
+                "warnings": [m["message"] for m in (static_report or {}).get("messages", []) if m.get("severity") == "warning"][:12],
+                "code": code or "",
+            })
+            messages.append({"role": "assistant", "content": response["content"]})
+            label = f"Phase {phase_index + 1} · " + ("Initial" if attempt_index == 0 else f"Korrektur {attempt_index}")
+            print(f"  {tag}{task['title']} · {label}: Tests {report.get('passed', 0)}/{total} · Code {code_score}%", flush=True)
+            if progress:
+                progress({"phase": "attempt", "task": task["title"], "attempt": label, "quality": score, "code_quality": code_score})
+            last_report = report
+            if score == 100:
+                break
+            if attempt_index == max_corrections:
+                break
+            corrections += 1
+            messages.append({"role": "user", "content": build_python_feedback(report, label, lang)})
+    total_tokens = {
+        "prompt": sum(a["tokens"]["prompt"] for a in attempts),
+        "completion": sum(a["tokens"]["completion"] for a in attempts),
+        "total": sum(a["tokens"]["total"] for a in attempts),
+        "estimated": any(a["tokens"]["estimated"] for a in attempts),
+    }
+    api_time = sum(a["api_s"] for a in attempts)
+    check_time = sum(a["check_s"] for a in attempts)
+    static_time = sum(a["static_s"] for a in attempts)
+    last_attempt = attempts[-1]
+    final_quality = last_attempt["quality"]
+    final_static_quality = last_attempt.get("static_quality")
+    initial_static_quality = attempts[0].get("static_quality")
+    static_gain = None
+    if isinstance(final_static_quality, (int, float)) and isinstance(initial_static_quality, (int, float)):
+        static_gain = final_static_quality - initial_static_quality
+    cost_values = [a["cost"]["usd"] for a in attempts]
+    cost_complete = all(v is not None for v in cost_values)
+    debug = None
+    if task.get("bugs"):
+        debug = {"fixed": len(last_report.get("bugs_fixed") or []), "total": last_report.get("bugs_total") or len(task["bugs"])}
+    return {
+        "id": task["id"],
+        "title": task["title"],
+        "lang": lang,
+        "quality": final_quality,
+        "success": final_quality == 100,
+        "corrections": corrections,
+        "first_try": final_quality == 100 and corrections == 0,
+        "tokens": total_tokens,
+        "cost": {"usd": sum(cost_values) if cost_complete else None, "estimated": any(a["cost"]["source"] == "estimated" for a in attempts)},
+        "duration_s": round(api_time + check_time + static_time, 2),
+        "api_time_s": round(api_time, 2),
+        "static_time_s": round(static_time, 2),
+        "tokens_per_s": round(total_tokens["completion"] / api_time, 1) if api_time > 0 else 0,
+        "fps": 0,
+        "checks": last_attempt["checks"],
+        "tests": {"passed": last_report.get("passed", 0), "total": last_report.get("total") or 0},
+        "debug": debug,
+        "a11y": empty_a11y(),
+        "performance": empty_performance(),
+        "static_quality": final_static_quality,
+        "initial_static_quality": initial_static_quality,
+        "static_gain": static_gain,
+        "static": static_summary(last_attempt.get("static")),
+        "errors": last_attempt.get("errors", []),
+        "warnings": last_attempt.get("warnings", []),
+        "attempts": attempts,
+        "final_code": last_attempt["code"],
+        "shots": {"a": None, "b": None},
+    }
+
+
 def empty_a11y():
     return {"critical": 0, "serious": 0, "moderate": 0, "minor": 0, "violations": []}
 
@@ -459,6 +671,7 @@ def static_summary(report):
         "duplication": report.get("duplication") or {},
         "format": report.get("format") or {},
         "scores": report.get("scores") or {},
+        "solid": report.get("solid"),
         "messages": (report.get("messages") or [])[:12],
         "error": report.get("error"),
         "tool_errors": report.get("tool_errors") or [],
@@ -633,7 +846,7 @@ def execute_run(provider, tasks, max_corrections, quick, demo, temperature=None,
             progress({"phase": "task_start", "task": task["title"], "completed": index})
         print(f"  {tag}Aufgabe: {task['title']}", flush=True)
         try:
-            result = run_task(provider, task, max_corrections, run_id, quick, tag, progress)
+            result = run_code_task(provider, task, max_corrections, run_id, quick, tag, progress) if task.get("lang") in ("python", "php") else run_task(provider, task, max_corrections, run_id, quick, tag, progress)
             task_results.append(result)
             if progress:
                 progress({"phase": "task_done", "task": task["title"], "completed": index + 1, "quality": result["quality"], "success": result["success"], "code_quality": result.get("static_quality")})
@@ -924,6 +1137,10 @@ def command_models(args):
 def start_job(models, demo, quick, max_corrections, temperature, task_ids=None):
     global JOB, CANCEL_EVENT
     tasks = select_tasks(",".join(task_ids)) if task_ids else TASKS
+    if demo:
+        tasks = [t for t in tasks if t.get("lang") not in ("python", "php")]
+        if not tasks:
+            raise RuntimeError("Keine Demo-Aufgaben in der Auswahl.")
     with JOB_LOCK:
         if JOB and not JOB["done"]:
             raise RuntimeError("Es läuft bereits ein Test-Job.")

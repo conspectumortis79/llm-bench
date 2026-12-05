@@ -159,6 +159,11 @@ td .bar { display: block; height: 3px; border-radius: 2px; background: var(--c);
 .mark-fail { color: var(--bad); font-weight: 700; }
 .mmeta { color: var(--muted); font-size: .74rem; margin-top: 5px; display: flex; gap: 8px; flex-wrap: wrap; }
 .art-springs { background: linear-gradient(#0b0e1a, #101a33); }
+.art-code { background: linear-gradient(#0b0e1a, #101a33); position: relative; }
+.art-code::before {
+  content: 'def fix(bug):'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font: 600 .72rem ui-monospace, Menlo, monospace; color: var(--accent); opacity: .8;
+}
 .art-springs::before {
   content: ""; position: absolute; inset: 0;
   background:
