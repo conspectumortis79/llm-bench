@@ -815,7 +815,7 @@ function renderTestDrawer() {
     + '<div class="model-list" id="model-list"></div>'
     + '<div class="picked-chips" id="picked-chips"></div>'
     + '<div class="field" style="margin-top:14px"><label>' + esc(t('test.options')) + '</label><div class="opts">'
-    + '<div class="field" style="margin:0"><label for="opt-quick">' + esc(t('test.quick')) + infoIcon(t('test.quickInfo')) + '</label><select id="opt-quick"><option value="1">' + esc(t('test.quickYes')) + '</option><option value="0">' + esc(t('test.quickNo')) + '</option></select></div>'
+    + '<div class="field" style="margin:0"><label for="opt-quick">' + esc(t('test.quick')) + infoIcon(t('test.quickInfo')) + '</label><select id="opt-quick"><option value="1">' + esc(t('test.quickYes')) + '</option><option value="0" selected>' + esc(t('test.quickNo')) + '</option></select></div>'
     + '<div class="field" style="margin:0"><label for="opt-corr">' + esc(t('test.maxCorr')) + infoIcon(t('test.corrInfo')) + '</label><input type="number" id="opt-corr" value="3" min="0" max="10"></div>'
     + '<div class="field" style="margin:0"><label for="opt-temp">' + esc(t('test.temp')) + infoIcon(t('test.tempInfo')) + '</label><input type="number" id="opt-temp" value="0.2" min="0" max="2" step="0.1"></div>'
     + '</div></div>'

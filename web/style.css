@@ -360,6 +360,7 @@ details.code-details summary { cursor: pointer; color: var(--muted); font-size: 
   border-radius: 999px; padding: 9px 20px; font-size: .88rem;
 }
 .empty-card { text-align: center; padding: 48px 24px; }
+main > .intro { margin: 0 0 18px; }
 .empty-card pre { display: inline-block; text-align: left; margin: 14px 0; }
 .empty { text-align: center; padding: 60px 20px; color: var(--muted); }
 footer { padding: 8px 0 40px; color: var(--muted); font-size: .78rem; }
