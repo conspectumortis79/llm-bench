@@ -14,29 +14,29 @@ a ranking by quality factor and a scatter plot of token usage vs. quality factor
 equal point sizes, total cost in $ and total duration in s as a label at each point,
 target zone bottom right (high quality with few tokens):
 
-![Overview with ranking and token scatter](docs/screenshot-uebersicht.png)
+![Overview with ranking and token scatter](docs/screenshot-uebersicht.png?v=2)
 
 **Metric comparison** – grouped, collapsible table (Function, Code quality,
 Browser & a11y, Economics) with all metrics, best value marked green,
 ⓘ icons explain every metric on hover:
 
-![Direct comparison of two models](docs/screenshot-vergleich.png)
+![Direct comparison of two models](docs/screenshot-vergleich.png?v=2)
 
 **Task matrix** – screenshot, functional quality, code quality, tokens, time
 and effective price per task and model; clicking a cell opens the detail drawer
 with frames, metrics, attempt history and code:
 
-![Task matrix with screenshots per model](docs/screenshot-matrix.png)
+![Task matrix with screenshots per model](docs/screenshot-matrix.png?v=2)
 
 **Live comparison** – both animations run sandboxed side by side in the browser,
 task selectable via dropdown:
 
-![Live comparison of two animations](docs/screenshot-live.png)
+![Live comparison of two animations](docs/screenshot-live.png?v=2)
 
 **Detail drawer** – result (frames + check pills), metrics with ⓘ explanations,
 attempts as a timeline with error messages and code, star rating and live preview:
 
-![Detail drawer with metrics](docs/screenshot-drawer.png)
+![Detail drawer with metrics](docs/screenshot-drawer.png?v=2)
 
 ## What is measured
 
