@@ -289,9 +289,9 @@ function groupCardsHtml() {
     const est = groupSeconds(g.id);
     const minutes = Math.max(1, Math.ceil(est.seconds / 60));
     const meta = t('group.cardMeta', { tasks: g.tasks.length, min: minutes });
-    return '<div class="gcard' + (on ? ' on' : '') + '"><div class="top"><span class="gico">' + g.icon + '</span>'
+    return '<div class="gcard' + (on ? ' on' : '') + (state.testBusy ? ' locked' : '') + '"' + (state.testBusy ? ' title="' + esc(t('group.locked')) + '"' : '') + '><div class="top"><span class="gico">' + g.icon + '</span>'
       + '<div><div class="gname">' + esc(t(g.nameKey)) + infoIcon(g.tasks.map(id => t(TASK_KEYS[id])).join('\n')) + '</div><div class="gsub" title="' + esc(t(est.fromHistory ? 'group.timeBasisHistory' : 'group.timeBasisBase')) + '">' + esc(meta) + '</div></div>'
-      + '<label class="gswitch"><input type="checkbox" data-gtoggle="' + g.id + '"' + (on ? ' checked' : '') + '><span class="track"></span></label></div></div>';
+      + '<label class="gswitch"><input type="checkbox" data-gtoggle="' + g.id + '"' + (on ? ' checked' : '') + (state.testBusy ? ' disabled' : '') + '><span class="track"></span></label></div></div>';
   }).join('')
     + PLACEHOLDER_GROUPS.map(g => '<div class="gcard soon" title="' + esc(t('group.placeholderTip')) + '"><div class="top"><span class="gico">' + g.icon + '</span>'
       + '<div><div class="gname">' + esc(g.name) + infoIcon(t('group.noTasksYet')) + '</div><div class="gsub">' + esc(t('group.cardSoon')) + '</div></div>'
@@ -982,8 +982,8 @@ function renderModelList() {
   const items = modelCatalog.filter(m => (m.id + ' ' + m.name).toLowerCase().includes(query));
   list.innerHTML = items.slice(0, 200).map(m => {
     const checked = state.picked.has(m.id);
-    const disabled = creditInfo.empty || (!checked && state.picked.size >= 4);
-    return '<label' + (creditInfo.empty ? ' class="dim"' : '') + '><input type="checkbox" data-pick="' + esc(m.id) + '"' + (checked ? ' checked' : '') + (disabled ? ' disabled' : '') + '><span>' + esc(m.name || m.id) + '<br><span class="mini">' + esc(m.id) + (m.context ? ' · ' + fmt(m.context) + ' ctx' : '') + (m.price_per_mtok ? ' · $' + fmt(m.price_per_mtok, 2) + '/Mtok' : '') + '</span></span></label>';
+    const disabled = state.testBusy || creditInfo.empty || (!checked && state.picked.size >= 4);
+    return '<label' + (creditInfo.empty || state.testBusy ? ' class="dim"' : '') + (state.testBusy ? ' title="' + esc(t('test.modelsLocked')) + '"' : '') + '><input type="checkbox" data-pick="' + esc(m.id) + '"' + (checked ? ' checked' : '') + (disabled ? ' disabled' : '') + '><span>' + esc(m.name || m.id) + '<br><span class="mini">' + esc(m.id) + (m.context ? ' · ' + fmt(m.context) + ' ctx' : '') + (m.price_per_mtok ? ' · $' + fmt(m.price_per_mtok, 2) + '/Mtok' : '') + '</span></span></label>';
   }).join('') || '<div class="empty" style="padding:20px">' + esc(catalogError ? translateServerError(catalogError) : (modelCatalog.length ? t('test.noMatches', { query: state.search }) : (serverConfig && !serverConfig.has_key ? t('test.noKeyCatalog') : t('test.noModels')))) + '</div>';
   const start = $('start-test');
   if (start) {
@@ -996,7 +996,7 @@ function renderModelList() {
   if (chips) {
     chips.innerHTML = [...state.picked].map(id =>
       '<span class="picked" style="--c:' + (colorOf[id] || '#60a5fa') + '"><span class="dot"></span>' + esc(id)
-      + '<button class="x" data-unpick="' + esc(id) + '" aria-label="' + esc(t('controls.remove')) + '" title="' + esc(t('controls.remove')) + '">✕</button></span>'
+      + '<button class="x" data-unpick="' + esc(id) + '"' + (state.testBusy ? ' disabled title="' + esc(t('test.modelsLocked')) + '"' : '') + ' aria-label="' + esc(t('controls.remove')) + '" title="' + esc(t(state.testBusy ? 'test.modelsLocked' : 'controls.remove')) + '">✕</button></span>'
     ).join('');
   }
 }
@@ -1055,7 +1055,7 @@ function renderTestDrawer() {
   const creditInfo = creditsInfo();
   const creditsBanner = serverConfig && serverConfig.has_key && !state.keyEdit ? creditsBannerHtml(creditInfo) : '';
   const keySection = serverConfig && serverConfig.has_key && !state.keyEdit
-    ? '<div class="key-ok"><span class="b">✓</span><span>' + esc(t('test.keyStored', { masked: serverConfig.masked || t('test.keyConfigured') })) + '</span>' + creditsChipHtml(creditInfo) + '<button class="btn ghost" data-action="edit-key" style="margin-left:auto">' + esc(t('controls.change')) + '</button><button class="btn ghost" data-action="clear-key">' + esc(t('controls.remove')) + '</button></div>'
+    ? '<div class="key-ok"><span class="b">✓</span><span>' + esc(t('test.keyStored', { masked: serverConfig.masked || t('test.keyConfigured') })) + '</span>' + creditsChipHtml(creditInfo) + '<button class="btn ghost" data-action="edit-key" style="margin-left:auto"' + (state.testBusy ? ' disabled title="' + esc(t('test.keyLocked')) + '"' : '') + '>' + esc(t('controls.change')) + '</button><button class="btn ghost" data-action="clear-key"' + (state.testBusy ? ' disabled title="' + esc(t('test.keyLocked')) + '"' : '') + '>' + esc(t('controls.remove')) + '</button></div>'
     : '<div class="key-callout"><div class="key-callout-title">' + esc(state.keyEdit ? t('test.keyTitleEdit') : t('test.keyTitleEnter')) + '</div><p>' + t('test.keyHelp') + '</p><div class="key-row"><input type="password" id="key-input" placeholder="sk-or-v1-…" value="' + esc(state.keyDraft) + '" autocomplete="off"><button class="btn" data-action="save-key">' + esc(t('test.saveKey')) + '</button>' + (serverConfig && serverConfig.has_key ? '<button class="btn" data-action="cancel-key">' + esc(t('controls.cancel')) + '</button>' : '') + '</div></div>';
   const wide = sidecarWide();
   const hintHtml = '<p class="hint" style="margin:0 0 14px">' + esc(serverConfig ? (serverConfig.has_key ? t('test.openRouter', { url: serverConfig.base_url }) : t('test.noKey')) : t('app.serverContact')) + '</p>';
@@ -1065,10 +1065,10 @@ function renderTestDrawer() {
   const groupsHtml = '<div class="field" style="margin-top:14px"><div class="ghead"><label>' + esc(t('group.title')) + '</label></div>'
     + '<div class="gcards">' + groupCardsHtml() + '</div>'
     + '<p class="gsummary">' + groupSummaryHtml() + '</p></div>';
-  const controlHtml = '<div class="field" style="margin-top:14px"><label>' + esc(t('test.options')) + '</label><div class="opts">'
-    + '<div class="field" style="margin:0"><label for="opt-quick">' + esc(t('test.quick')) + infoIcon(t('test.quickInfo')) + '</label><select id="opt-quick"><option value="1">' + esc(t('test.quickYes')) + '</option><option value="0" selected>' + esc(t('test.quickNo')) + '</option></select></div>'
-    + '<div class="field" style="margin:0"><label for="opt-corr">' + esc(t('test.maxCorr')) + infoIcon(t('test.corrInfo')) + '</label><input type="number" id="opt-corr" value="3" min="0" max="10"></div>'
-    + '<div class="field" style="margin:0"><label for="opt-temp">' + esc(t('test.temp')) + infoIcon(t('test.tempInfo')) + '</label><input type="number" id="opt-temp" value="0.2" min="0" max="2" step="0.1"></div>'
+  const controlHtml = '<div class="field" style="margin-top:14px"><label>' + esc(t('test.options')) + '</label><div class="opts' + (state.testBusy ? ' locked' : '') + '">'
+    + '<div class="field" style="margin:0"><label for="opt-quick">' + esc(t('test.quick')) + infoIcon(t('test.quickInfo')) + '</label><select id="opt-quick"' + (state.testBusy ? ' disabled title="' + esc(t('test.optionsLocked')) + '"' : '') + '><option value="1">' + esc(t('test.quickYes')) + '</option><option value="0" selected>' + esc(t('test.quickNo')) + '</option></select></div>'
+    + '<div class="field" style="margin:0"><label for="opt-corr">' + esc(t('test.maxCorr')) + infoIcon(t('test.corrInfo')) + '</label><input type="number" id="opt-corr" value="3" min="0" max="10"' + (state.testBusy ? ' disabled title="' + esc(t('test.optionsLocked')) + '"' : '') + '></div>'
+    + '<div class="field" style="margin:0"><label for="opt-temp">' + esc(t('test.temp')) + infoIcon(t('test.tempInfo')) + '</label><input type="number" id="opt-temp" value="0.2" min="0" max="2" step="0.1"' + (state.testBusy ? ' disabled title="' + esc(t('test.optionsLocked')) + '"' : '') + '></div>'
     + '</div></div>'
     + '<button class="btn primary" id="start-test" style="width:100%">' + esc(startButtonLabel(creditInfo)) + '</button>'
     + (creditInfo.empty ? '<p class="credit-hint">' + esc(t('credits.emptyHint')) + '</p>' : '')
@@ -1164,8 +1164,7 @@ function startTest(demo) {
     : { models, quick: quickEl ? quickEl.value === '1' : false, max_corrections: corrections, temperature, tasks };
   state.testBusy = true;
   updateTestButton();
-  renderModelList();
-  renderJob();
+  renderTestDrawer();
   fetch('/api/run', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -1391,6 +1390,7 @@ document.addEventListener('click', event => {
   if (action) {
     const name = action.dataset.action;
     if (name === 'edit-key') {
+      if (state.testBusy) return;
       state.keyEdit = true;
       renderTestDrawer();
       $('key-input').focus();
@@ -1399,6 +1399,7 @@ document.addEventListener('click', event => {
       state.keyDraft = '';
       renderTestDrawer();
     } else if (name === 'clear-key') {
+      if (state.testBusy) return;
       saveKey('');
     } else if (name === 'save-key') {
       saveKey(state.keyDraft.trim());
@@ -1447,6 +1448,7 @@ document.addEventListener('change', event => {
   }
   const pick = event.target.closest('[data-pick]');
   if (pick) {
+    if (state.testBusy) return;
     if (pick.checked) state.picked.add(pick.dataset.pick);
     else state.picked.delete(pick.dataset.pick);
     renderModelList();
@@ -1454,6 +1456,7 @@ document.addEventListener('change', event => {
   }
   const gtoggle = event.target.closest('[data-gtoggle]');
   if (gtoggle) {
+    if (state.testBusy) return;
     if (gtoggle.checked) state.groupsPicked.add(gtoggle.dataset.gtoggle);
     else state.groupsPicked.delete(gtoggle.dataset.gtoggle);
     localStorage.setItem('llmbench.groups', JSON.stringify([...state.groupsPicked]));
@@ -1473,6 +1476,7 @@ document.addEventListener('click', event => {
   }
   const unpick = event.target.closest('[data-unpick]');
   if (unpick) {
+    if (state.testBusy) return;
     state.picked.delete(unpick.dataset.unpick);
     renderModelList();
   }

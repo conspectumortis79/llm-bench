@@ -348,7 +348,11 @@ details.code-details summary { cursor: pointer; color: var(--muted); font-size: 
 .picked .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c); flex: none; }
 .picked .x { cursor: pointer; color: var(--muted); border: none; background: none; font-size: .85rem; padding: 0 2px; }
 .picked .x:hover { color: var(--bad); }
+.picked .x[disabled] { opacity: .4; cursor: not-allowed; }
+.picked .x[disabled]:hover { color: var(--muted); }
 .opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.opts.locked { opacity: .6; }
+.opts select[disabled], .opts input[disabled] { cursor: not-allowed; }
 .job-row { padding: 10px 0; border-bottom: 1px solid var(--line); }
 .job-row .h { display: flex; align-items: center; gap: 8px; font-size: .86rem; font-weight: 600; }
 .job-row .h .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c); flex: none; }
@@ -450,6 +454,8 @@ footer { padding: 8px 0 40px; color: var(--muted); font-size: .78rem; }
 .gcards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; grid-auto-rows: 1fr; }
 .gcard { border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); padding: 11px 12px; }
 .gcard.on { border-color: var(--accent); background: rgba(96, 165, 250, .07); }
+.gcard.locked { opacity: .6; }
+.gcard.locked .gswitch { cursor: not-allowed; }
 .gcard.soon { border-style: dashed; opacity: .75; }
 .gcard.soon .gname { color: var(--muted); }
 .gcard.soon .gswitch { cursor: default; }
