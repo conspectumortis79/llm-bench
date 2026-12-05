@@ -8,7 +8,7 @@ window.LLMBENCH_I18N = {
     'app.noDataTitle': 'Noch keine Ergebnisse',
     'app.noDataStart': 'Starte einen Testlauf:',
     'app.noDataReload': 'Danach diese Seite neu laden.',
-    'app.noDataServed': 'Wähle im Panel „Neuer Test“ bis zu 4 Modelle und starte den Test. Ohne API-Key steht dort ein Demo-Test bereit.',
+    'app.noDataServed': 'Wähle im Panel „Neuer Test“ bis zu 4 Modelle und starte den Test. Der Openrouter API Key ist auch dort zu hinterlegen',
 
     'tabs.overview': 'Übersicht',
     'tabs.compare': 'Vergleich',
@@ -321,7 +321,7 @@ window.LLMBENCH_I18N = {
     'app.noDataTitle': 'No results yet',
     'app.noDataStart': 'Start a test run:',
     'app.noDataReload': 'Reload this page afterwards.',
-    'app.noDataServed': 'Select up to 4 models in the “New test” panel and start the test. Without an API key, a demo test is available.',
+    'app.noDataServed': 'Select up to 4 models in the “New test” panel and start the test. The Openrouter API key can also be entered there',
 
     'tabs.overview': 'Overview',
     'tabs.compare': 'Compare',
@@ -634,7 +634,7 @@ window.LLMBENCH_I18N = {
     'app.noDataTitle': 'Aún no hay resultados',
     'app.noDataStart': 'Inicia una prueba:',
     'app.noDataReload': 'Después, recarga esta página.',
-    'app.noDataServed': 'Selecciona hasta 4 modelos en el panel „Nueva prueba“ y comienza la prueba. Sin clave API hay una prueba demo disponible.',
+    'app.noDataServed': 'Selecciona hasta 4 modelos en el panel „Nueva prueba“ y comienza la prueba. La clave API de Openrouter también se puede introducir allí',
 
     'tabs.overview': 'Resumen',
     'tabs.compare': 'Comparar',

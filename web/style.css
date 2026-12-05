@@ -28,9 +28,8 @@ button { font: inherit; color: inherit; }
 .topbar {
   position: sticky; top: 0; z-index: 40;
   background: rgba(11, 14, 26, .92); backdrop-filter: blur(8px);
-  border-bottom: 1px solid var(--line);
 }
-.topbar-inner { display: flex; align-items: center; gap: 16px; padding: 10px 24px; }
+.topbar-inner { display: flex; align-items: center; gap: 16px; padding: 10px 24px; border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 1.05rem; font-weight: 700; }
 .logo { color: var(--accent); font-size: 1.2rem; }
 .tag {
@@ -55,17 +54,15 @@ button { font: inherit; color: inherit; }
 .tabs {
   position: sticky; top: 49px; z-index: 39;
   background: rgba(11, 14, 26, .92); backdrop-filter: blur(8px);
-  border-bottom: 1px solid var(--line);
 }
-.tabs-inner { display: flex; gap: 4px; padding: 8px 24px 0; }
+.tabs-inner { display: flex; gap: 4px; padding: 8px 24px 0; border-bottom: 1px solid var(--line); }
 .tabs button {
   background: none; border: none; cursor: pointer;
   padding: 9px 16px; font-size: .92rem; color: var(--muted);
   border-bottom: 2px solid transparent;
 }
 .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 650; }
-.toolbar { border-bottom: 1px solid var(--line); }
-.toolbar-inner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 24px; }
+.toolbar-inner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 24px; border-bottom: 1px solid var(--line); }
 .toolbar-label { color: var(--muted); font-size: .82rem; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
 .chip {
