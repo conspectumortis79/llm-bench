@@ -8,28 +8,32 @@ const TASK_KEYS = {
   umbrella_rain: 'task.umbrella_rain',
   fractal_tree: 'task.fractal_tree',
   murmuration: 'task.murmuration',
-  glacier_melt: 'task.glacier_melt'
+  glacier_melt: 'task.glacier_melt',
+  ant_colony: 'task.ant_colony'
 };
 const TASK_DESC_KEYS = {
   spring_sync: 'task.desc.spring_sync',
   umbrella_rain: 'task.desc.umbrella_rain',
   fractal_tree: 'task.desc.fractal_tree',
   murmuration: 'task.desc.murmuration',
-  glacier_melt: 'task.desc.glacier_melt'
+  glacier_melt: 'task.desc.glacier_melt',
+  ant_colony: 'task.desc.ant_colony'
 };
 const TASK_ART = {
   spring_sync: 'springs',
   umbrella_rain: 'rain',
   fractal_tree: 'tree',
   murmuration: 'boids',
-  glacier_melt: 'glacier'
+  glacier_melt: 'glacier',
+  ant_colony: 'ants'
 };
 const TASK_TITLE_BY_NAME = {
   'Federn / Schwerpunkt-Animation': 'spring_sync',
   'Regen auf Regenschirm': 'umbrella_rain',
   'Fraktaler Baum': 'fractal_tree',
   'Starenschwarm vs. Habicht': 'murmuration',
-  'Gletscher schmilzt': 'glacier_melt'
+  'Gletscher schmilzt': 'glacier_melt',
+  'Ameisenkolonie': 'ant_colony'
 };
 const PALETTE = ['#60a5fa', '#f472b6', '#34d399', '#fbbf24', '#a78bfa', '#f87171', '#22d3ee', '#fb923c', '#a3e635', '#e879f9'];
 const QUALITY_WEIGHTS = { functional: 0.6, static: 0.4 };

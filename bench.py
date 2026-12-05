@@ -38,8 +38,8 @@ MAX_PARALLEL = 4
 DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"
 
 DEMO_PROFILES = [
-    {"model": "demo-fast-coder", "latency": 0.35, "jitter": 0.1, "wrong": [0, 0, 1, 0, 0], "price": {"prompt": 0.5, "completion": 1.5}},
-    {"model": "demo-slow-thinker", "latency": 0.95, "jitter": 0.2, "wrong": [1, 1, 0, 2, 99], "price": {"prompt": 3.0, "completion": 15.0}},
+    {"model": "demo-fast-coder", "latency": 0.35, "jitter": 0.1, "wrong": [0, 0, 1, 0, 0, 0], "price": {"prompt": 0.5, "completion": 1.5}},
+    {"model": "demo-slow-thinker", "latency": 0.95, "jitter": 0.2, "wrong": [1, 1, 0, 2, 99, 2], "price": {"prompt": 3.0, "completion": 15.0}},
 ]
 
 DATA_LOCK = threading.Lock()

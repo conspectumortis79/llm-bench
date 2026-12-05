@@ -57,6 +57,14 @@ const COMPLEXITY_RULES = new Set([
   'sonarjs/cognitive-complexity'
 ]);
 
+const COMPACT_STYLE_RULE = 'sonarjs/no-unenclosed-multiline-block';
+const COMPACT_STYLE_MESSAGE = /^This statement will not be executed/;
+
+function effectiveSeverity(message) {
+  if (message.ruleId === COMPACT_STYLE_RULE && COMPACT_STYLE_MESSAGE.test(message.message)) return 1;
+  return message.severity;
+}
+
 const TOOL_PACKAGES = {
   eslint: 'eslint',
   eslint_js: '@eslint/js',
@@ -136,13 +144,14 @@ async function lintJavaScript(code) {
   let fatal = 0;
   const byRule = {};
   for (const result of results) {
-    errors += result.errorCount;
-    warnings += result.warningCount;
     for (const message of result.messages) {
       if (message.fatal) fatal++;
+      const severity = effectiveSeverity(message);
+      if (severity === 2) errors++;
+      else warnings++;
       const rule = message.ruleId || '(ohne Regel)';
       byRule[rule] = (byRule[rule] || 0) + 1;
-      messages.push(normalizeMessage('eslint', message));
+      messages.push(normalizeMessage('eslint', { ...message, severity }));
     }
   }
   return { errors, warnings, fatal, byRule, messages };

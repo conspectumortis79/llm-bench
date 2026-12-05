@@ -1,7 +1,7 @@
 # LLM Code-Benchmark
 
 Tests LLMs with creative animation prompts (springs, rain on an umbrella, fractal tree,
-starling murmuration, melting glacier) and shows the results as a clear HTML report with
+starling murmuration, melting glacier, ant colony) and shows the results as a clear HTML report with
 a direct comparison between the tested models.
 
 ## What the report looks like

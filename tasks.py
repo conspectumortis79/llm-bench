@@ -57,6 +57,18 @@ TASKS = [
             "the scene resets"
         ),
     },
+    {
+        "id": "ant_colony",
+        "title": "Ameisenkolonie",
+        "prompt": (
+            "Create a single-file Canvas animation of a working ant colony seen as a flat 2D top-down "
+            "(bird's-eye) view — no 3D, perspective or side view: ants march out of a circular nest seen "
+            "from above, forage for scattered food crumbs on the surrounding ground, carry them back home, "
+            "and the nest visibly expands outward with every delivered crumb while new chambers appear "
+            "inside it. Carrying ants leave fading pheromone trails, food respawns so the colony never "
+            "runs out, and the scene keeps working in a continuous loop without resets"
+        ),
+    },
 ]
 
 DEMO_SOLUTIONS = {}
@@ -441,6 +453,182 @@ function frame(t) {
     ctx.fill();
   }
   ctx.globalAlpha = 1;
+  requestAnimationFrame(frame);
+}
+frame(0);
+</script>
+</body>
+</html>
+"""
+
+DEMO_SOLUTIONS["ant_colony"] = """<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>html,body{margin:0;height:100%;background:#17110b;overflow:hidden}canvas{display:block}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+cv.width = innerWidth;
+cv.height = innerHeight;
+const nest = { x: cv.width / 2, y: cv.height / 2, food: 0 };
+const crumbs = [];
+const ants = [];
+const trail = [];
+const pebbles = [];
+for (let i = 0; i < 40; i++) {
+  pebbles.push({ x: Math.random() * cv.width, y: Math.random() * cv.height, r: 1 + Math.random() * 2 });
+}
+function spawnCrumb() {
+  const a = Math.random() * Math.PI * 2;
+  const d = 90 + Math.random() * (Math.min(cv.width, cv.height) / 2 - 110);
+  crumbs.push({
+    x: nest.x + Math.cos(a) * d,
+    y: nest.y + Math.sin(a) * d,
+    r: 3 + Math.random() * 2.5
+  });
+}
+for (let i = 0; i < 24; i++) spawnCrumb();
+for (let i = 0; i < 22; i++) {
+  ants.push({ x: nest.x, y: nest.y, angle: Math.random() * Math.PI * 2, carrying: false, seed: Math.random() * 100 });
+}
+function nestRadius() {
+  return 24 + Math.min(38, nest.food * 0.9);
+}
+function steer(a, targetX, targetY, amount) {
+  const wanted = Math.atan2(targetY - a.y, targetX - a.x);
+  let diff = wanted - a.angle;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  a.angle += diff * amount;
+}
+function stepAnt(a, t) {
+  if (a.carrying) {
+    steer(a, nest.x, nest.y, 0.16);
+    const dx = a.x - nest.x, dy = a.y - nest.y;
+    if (dx * dx + dy * dy < 400) {
+      a.carrying = false;
+      nest.food++;
+      a.angle += Math.PI;
+    }
+    if (trail.length < 500) trail.push({ x: a.x, y: a.y, life: 1 });
+  } else {
+    a.angle += Math.sin(t / 400 + a.seed) * 0.25 + (Math.random() - 0.5) * 0.2;
+    let best = null;
+    let bestD2 = 14400;
+    for (const c of crumbs) {
+      const dx = c.x - a.x, dy = c.y - a.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < bestD2) { bestD2 = d2; best = c; }
+    }
+    if (best) {
+      steer(a, best.x, best.y, 0.12);
+      if (bestD2 < 64) {
+        crumbs.splice(crumbs.indexOf(best), 1);
+        spawnCrumb();
+        a.carrying = true;
+      }
+    }
+  }
+  const speed = a.carrying ? 1.7 : 2.3;
+  a.x += Math.cos(a.angle) * speed;
+  a.y += Math.sin(a.angle) * speed;
+  if (a.x < 8 || a.x > cv.width - 8) {
+    a.angle = Math.PI - a.angle;
+    a.x = Math.max(8, Math.min(cv.width - 8, a.x));
+  }
+  if (a.y < 8 || a.y > cv.height - 8) {
+    a.angle = -a.angle;
+    a.y = Math.max(8, Math.min(cv.height - 8, a.y));
+  }
+}
+function drawAnt(a) {
+  ctx.save();
+  ctx.translate(a.x, a.y);
+  ctx.rotate(a.angle);
+  ctx.strokeStyle = '#3f2412';
+  ctx.lineWidth = 1;
+  for (let k = -1; k <= 1; k++) {
+    ctx.beginPath();
+    ctx.moveTo(k * 2, 0);
+    ctx.lineTo(k * 2 - 2, -4);
+    ctx.moveTo(k * 2, 0);
+    ctx.lineTo(k * 2 - 2, 4);
+    ctx.stroke();
+  }
+  ctx.fillStyle = a.carrying ? '#9a3412' : '#57200f';
+  ctx.beginPath();
+  ctx.ellipse(-3, 0, 3.4, 2.2, 0, 0, Math.PI * 2);
+  ctx.ellipse(2.6, 0, 2, 1.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (a.carrying) {
+    ctx.fillStyle = '#84cc16';
+    ctx.beginPath();
+    ctx.arc(6.5, 0, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+function drawNest() {
+  const r = nestRadius();
+  ctx.fillStyle = '#8a5a2b';
+  ctx.beginPath();
+  ctx.arc(nest.x, nest.y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#6b4423';
+  ctx.beginPath();
+  ctx.arc(nest.x, nest.y, r * 0.72, 0, Math.PI * 2);
+  ctx.fill();
+  for (let k = 0; k < Math.min(6, Math.floor(nest.food / 4)); k++) {
+    const a = (k + 0.5) * (Math.PI / 3);
+    ctx.beginPath();
+    ctx.arc(nest.x + Math.cos(a) * r * 0.5, nest.y + Math.sin(a) * r * 0.5, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#241207';
+  ctx.beginPath();
+  ctx.arc(nest.x, nest.y, 6, 0, Math.PI * 2);
+  ctx.fill();
+}
+function frame(t) {
+  ctx.fillStyle = '#17110b';
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.fillStyle = '#241a10';
+  for (const p of pebbles) {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let i = trail.length - 1; i >= 0; i--) {
+    const p = trail[i];
+    p.life -= 0.012;
+    if (p.life <= 0) { trail.splice(i, 1); continue; }
+    ctx.globalAlpha = p.life * 0.35;
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(p.x - 1, p.y - 1, 2, 2);
+  }
+  ctx.globalAlpha = 1;
+  for (const c of crumbs) {
+    ctx.fillStyle = '#84cc16';
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#bef264';
+    ctx.beginPath();
+    ctx.arc(c.x - 1, c.y - 1, c.r * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (const a of ants) {
+    stepAnt(a, t);
+    drawAnt(a);
+  }
+  drawNest();
+  ctx.fillStyle = '#e7d8c3';
+  ctx.font = '14px monospace';
+  ctx.fillText('food stored: ' + nest.food, 16, 26);
   requestAnimationFrame(frame);
 }
 frame(0);

@@ -206,6 +206,23 @@ td .bar { display: block; height: 3px; border-radius: 2px; background: var(--c);
   content: ""; position: absolute; right: 10%; top: 12%; width: 14px; height: 14px;
   border-radius: 50%; background: #facc15;
 }
+.art-ants { background: radial-gradient(circle at 50% 50%, #241a10 0 30%, #17110b 75%); }
+.art-ants::before {
+  content: ""; position: absolute; left: 40%; top: 30%; width: 20%; height: 36%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #241207 0 18%, #6b4423 18% 48%, #8a5a2b 48% 100%);
+}
+.art-ants::after {
+  content: ""; position: absolute; inset: 0;
+  background:
+    radial-gradient(circle 2px at 24% 42%, #9a3412 98%, transparent),
+    radial-gradient(circle 2px at 36% 70%, #57200f 98%, transparent),
+    radial-gradient(circle 2px at 66% 34%, #9a3412 98%, transparent),
+    radial-gradient(circle 2px at 76% 62%, #57200f 98%, transparent),
+    radial-gradient(circle 3px at 16% 22%, #84cc16 98%, transparent),
+    radial-gradient(circle 3px at 86% 26%, #84cc16 98%, transparent),
+    radial-gradient(circle 3px at 82% 82%, #84cc16 98%, transparent);
+}
 .live-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--gap); }
 .live-panel { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--panel); }
 .live-head { display: flex; align-items: center; gap: 8px; padding: 9px 12px; font-size: .86rem; font-weight: 600; border-bottom: 1px solid var(--line); }

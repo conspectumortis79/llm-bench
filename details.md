@@ -94,6 +94,11 @@ ESLint checks the inline scripts with `eslint-plugin-html`. Used rules include:
 names that are not statically known. Runtime errors are detected in the browser check
 instead.
 
+`sonarjs/no-unenclosed-multiline-block` distinguishes compact writing style (statements
+following an unbraced control statement on the same line) from misleadingly indented
+multiline blocks. Compact-style findings are counted as warnings, misleading multiline
+blocks remain errors.
+
 ### HTML-Validate
 
 `html-validate` checks HTML structure, required attributes and WCAG rules. Missing
