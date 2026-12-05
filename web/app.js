@@ -9,7 +9,11 @@ const TASK_KEYS = {
   fractal_tree: 'task.fractal_tree',
   murmuration: 'task.murmuration',
   glacier_melt: 'task.glacier_melt',
-  ant_colony: 'task.ant_colony'
+  ant_colony: 'task.ant_colony',
+  py_sheet: 'task.py_sheet',
+  py_debug: 'task.py_debug',
+  php_sheet: 'task.php_sheet',
+  php_debug: 'task.php_debug'
 };
 const TASK_DESC_KEYS = {
   spring_sync: 'task.desc.spring_sync',
@@ -17,7 +21,11 @@ const TASK_DESC_KEYS = {
   fractal_tree: 'task.desc.fractal_tree',
   murmuration: 'task.desc.murmuration',
   glacier_melt: 'task.desc.glacier_melt',
-  ant_colony: 'task.desc.ant_colony'
+  ant_colony: 'task.desc.ant_colony',
+  py_sheet: 'task.desc.py_sheet',
+  py_debug: 'task.desc.py_debug',
+  php_sheet: 'task.desc.php_sheet',
+  php_debug: 'task.desc.php_debug'
 };
 const TASK_ART = {
   spring_sync: 'springs',
@@ -25,7 +33,12 @@ const TASK_ART = {
   fractal_tree: 'tree',
   murmuration: 'boids',
   glacier_melt: 'glacier',
-  ant_colony: 'ants'
+  ant_colony: 'ants',
+  py_sheet: 'code',
+  py_debug: 'code',
+  php_sheet: 'code',
+  php_debug: 'code',
+  php_refactor: 'code'
 };
 const TASK_TITLE_BY_NAME = {
   'Federn / Schwerpunkt-Animation': 'spring_sync',
@@ -33,15 +46,19 @@ const TASK_TITLE_BY_NAME = {
   'Fraktaler Baum': 'fractal_tree',
   'Starenschwarm vs. Habicht': 'murmuration',
   'Gletscher schmilzt': 'glacier_melt',
-  'Ameisenkolonie': 'ant_colony'
+  'Ameisenkolonie': 'ant_colony',
+  'Tabellen-Engine (Build + Feature)': 'py_sheet',
+  'Legacy-Debugging Tabellen-Engine': 'py_debug',
+  'Tabellen-Engine PHP (Build + Feature)': 'php_sheet',
+  'Legacy-Debugging PHP Tabellen-Engine': 'php_debug'
 };
 const TASK_GROUPS = [
-  { id: 'physics', icon: '⚛', nameKey: 'group.physics', shortKey: 'group.physics.short', tasks: ['spring_sync', 'umbrella_rain', 'fractal_tree', 'murmuration', 'glacier_melt', 'ant_colony'] }
+  { id: 'physics', icon: '⚛', nameKey: 'group.physics', shortKey: 'group.physics.short', base_s: 25, tasks: ['spring_sync', 'umbrella_rain', 'fractal_tree', 'murmuration', 'glacier_melt', 'ant_colony'] },
+  { id: 'coding', icon: '⌨', nameKey: 'group.coding', shortKey: 'group.coding.short', live: false, base_s: 35, tasks: ['py_sheet', 'py_debug', 'php_sheet', 'php_debug', 'php_refactor'] }
 ];
 const GROUP_OF_TASK = {};
 for (const group of TASK_GROUPS) for (const id of group.tasks) GROUP_OF_TASK[id] = group.id;
 const PLACEHOLDER_GROUPS = [
-  { icon: '⌨', name: 'Coding' },
   { icon: '✍', name: 'Texting' },
   { icon: '🧠', name: 'Reasoning' }
 ];
@@ -50,7 +67,7 @@ const QUALITY_WEIGHTS = { functional: 0.6, static: 0.4 };
 const MIN_QUALITY_FACTOR = 0.1;
 const GROUPS = [
   { i18n: 'compare.gFunktion', rows: ['quality', 'success', 'firstTry', 'corrections'] },
-  { i18n: 'compare.gCode', rows: ['codeQuality', 'errorsKloc', 'warningsKloc', 'securityHigh', 'complexity', 'duplication'] },
+  { i18n: 'compare.gCode', rows: ['codeQuality', 'errorsKloc', 'warningsKloc', 'securityHigh', 'complexity', 'duplication', 'solid'] },
   { i18n: 'compare.gBrowser', rows: ['a11y', 'fps', 'longTasks'] },
   { i18n: 'compare.gEcon', rows: ['tokens', 'time', 'speed', 'raw', 'eff', 'rework', 'cost', 'costSuccess'] }
 ];
@@ -65,6 +82,7 @@ const METRICS = {
   securityHigh: { better: 'low', dec: 1 },
   complexity: { better: 'low', dec: 1 },
   duplication: { better: 'low', dec: 1 },
+  solid: { better: 'high', dec: 0 },
   a11y: { better: 'low', dec: 1 },
   fps: { better: 'high', dec: 0 },
   longTasks: { better: 'low', dec: 1 },
@@ -112,6 +130,8 @@ function taskTitleByName(name) {
 
 function translateAttemptLabel(label) {
   if (!label) return '';
+  const phase = /^Phase (\d+) · (Initial|Korrektur (\d+))$/.exec(label);
+  if (phase) return t('task.attemptPhase', { phase: phase[1], rest: phase[2] === 'Initial' ? t('task.attemptInitial') : t('task.attemptCorrection', { index: phase[3] }) });
   if (label === 'Initial') return t('task.attemptInitial');
   if (label === 'läuft') return t('test.statusRunning');
   const match = /^Korrektur (\d+)$/.exec(label);
@@ -139,6 +159,7 @@ function translateServerError(message) {
   if (text.startsWith('Kein API-Key.')) return t('error.noKeyShort');
   if (text === 'Es läuft bereits ein Test-Job.') return t('error.jobRunning');
   if (text.startsWith('Unbekannte Demo-Modelle:')) return t('error.unknownDemo', { models: text.split(':').slice(1).join(':').trim() });
+  if (text.startsWith('Keine Demo-Aufgaben')) return t('error.noDemoTasks');
   if (text === 'Ungültiges JSON') return t('error.invalidJson');
   if (text === 'api_key muss ein String sein') return t('error.keyString');
   return translateRuntimeMessage(text);
@@ -254,20 +275,22 @@ function selectedTaskIds() {
   return TASK_GROUPS.filter(g => state.groupsPicked.has(g.id)).flatMap(g => g.tasks);
 }
 
-function groupMinutes(groupId) {
+function groupSeconds(groupId) {
   const group = TASK_GROUPS.find(g => g.id === groupId);
+  const models = Math.max(1, state.picked.size);
   const perTask = meanDefined(DATA.runs.flatMap(run => run.tasks.filter(task => GROUP_OF_TASK[task.id] === groupId).map(task => task.duration_s)));
-  if (perTask === null) return null;
-  return Math.max(1, Math.round((perTask * group.tasks.length * Math.max(1, state.picked.size)) / 60));
+  const basis = perTask !== null ? perTask : group.base_s;
+  return { seconds: Math.max(1, Math.round(basis * group.tasks.length * models)), fromHistory: perTask !== null };
 }
 
 function groupCardsHtml() {
   return TASK_GROUPS.map(g => {
     const on = state.groupsPicked.has(g.id);
-    const minutes = groupMinutes(g.id);
-    const meta = minutes === null ? t('group.cardMetaNoTime', { tasks: g.tasks.length }) : t('group.cardMeta', { tasks: g.tasks.length, min: minutes });
+    const est = groupSeconds(g.id);
+    const minutes = Math.max(1, Math.ceil(est.seconds / 60));
+    const meta = t('group.cardMeta', { tasks: g.tasks.length, min: minutes });
     return '<div class="gcard' + (on ? ' on' : '') + '"><div class="top"><span class="gico">' + g.icon + '</span>'
-      + '<div><div class="gname">' + esc(t(g.nameKey)) + infoIcon(g.tasks.map(id => t(TASK_KEYS[id])).join('\n')) + '</div><div class="gsub">' + esc(meta) + '</div></div>'
+      + '<div><div class="gname">' + esc(t(g.nameKey)) + infoIcon(g.tasks.map(id => t(TASK_KEYS[id])).join('\n')) + '</div><div class="gsub" title="' + esc(t(est.fromHistory ? 'group.timeBasisHistory' : 'group.timeBasisBase')) + '">' + esc(meta) + '</div></div>'
       + '<label class="gswitch"><input type="checkbox" data-gtoggle="' + g.id + '"' + (on ? ' checked' : '') + '><span class="track"></span></label></div></div>';
   }).join('')
     + PLACEHOLDER_GROUPS.map(g => '<div class="gcard soon" title="' + esc(t('group.placeholderTip')) + '"><div class="top"><span class="gico">' + g.icon + '</span>'
@@ -399,7 +422,8 @@ function modelStats(model, runs) {
     factor: econ.qualityFactor !== null ? econ.qualityFactor * 100 : null,
     qualityFactorFull: econ.qualityFactorFull,
     costComplete: econ.costComplete,
-    costEstimated: econ.costEstimated
+    costEstimated: econ.costEstimated,
+    solid: meanDefined(tasks.map(task => task.static?.scores?.solid))
   };
 }
 
@@ -748,14 +772,21 @@ function renderDrawer() {
   document.querySelectorAll('#drawer-tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.dtab === state.dtab)));
   const body = $('drawer-body');
   const econ = taskEconomics(task);
+  const isCode = task.lang === 'python' || task.lang === 'php';
   if (state.dtab === 'result') {
     const checks = task.checks || {};
-    const pills = task.error ? '' : '<div class="checks">'
+    const testsOk = !!(task.tests && task.tests.total && task.tests.passed === task.tests.total);
+    const pills = task.error ? '' : isCode
+      ? '<div class="checks">'
+        + '<span class="check ' + (testsOk ? 'ok' : 'no') + '">' + esc(t('check.tests', { passed: task.tests ? task.tests.passed : 0, total: task.tests ? task.tests.total : 0 })) + ' ' + (testsOk ? '✓' : '✗') + '</span>'
+        + '<span class="check ' + (typeof task.static_quality === 'number' && task.static_quality >= 90 ? 'ok' : 'no') + '">' + esc(t('task.codeQuality')) + ' ' + fmt(task.static_quality, 0) + ' %</span>'
+        + '</div>'
+      : '<div class="checks">'
       + '<span class="check ' + (checks.no_errors ? 'ok' : 'no') + '">' + esc(t('check.noErrors')) + ' ' + (checks.no_errors ? '✓' : '✗') + '</span>'
       + '<span class="check ' + (checks.has_content ? 'ok' : 'no') + '">' + esc(t('check.content')) + ' ' + (checks.has_content ? '✓' : '✗') + '</span>'
       + '<span class="check ' + (checks.animating ? 'ok' : 'no') + '">' + esc(t('check.animating')) + ' ' + (checks.animating ? '✓' : '✗') + '</span>'
       + '</div>';
-    const shots = '<div class="shots"><figure>' + thumbHTML(task) + '<figcaption>' + esc(t('task.frameA')) + '</figcaption></figure><figure>' + (task.shots && task.shots.b ? '<div class="thumb"><img loading="lazy" src="' + esc(task.shots.b) + '" alt="' + esc(t('task.screenshotAlt')) + '"></div>' : thumbHTML(task)) + '<figcaption>' + esc(t('task.frameB')) + '</figcaption></figure></div>';
+    const shots = isCode ? '<p class="hint">' + esc(t('drawer.pyHint')) + '</p>' : '<div class="shots"><figure>' + thumbHTML(task) + '<figcaption>' + esc(t('task.frameA')) + '</figcaption></figure><figure>' + (task.shots && task.shots.b ? '<div class="thumb"><img loading="lazy" src="' + esc(task.shots.b) + '" alt="' + esc(t('task.screenshotAlt')) + '"></div>' : thumbHTML(task)) + '<figcaption>' + esc(t('task.frameB')) + '</figcaption></figure></div>';
     const errors = task.errors && task.errors.length ? '<div class="errbox">' + esc(task.errors.map(translateRuntimeMessage).join('\n')) + '</div>' : '';
     const warnings = task.warnings && task.warnings.length ? '<div class="warnbox">' + esc(task.warnings.join('\n')) + '</div>' : '';
     const okHint = !task.error && !errors ? '<p class="hint">' + esc(t('drawer.allOk')) + '</p>' : '';
@@ -766,7 +797,11 @@ function renderDrawer() {
     const lastAttempt = attempts[attempts.length - 1] || {};
     const checkTime = attempts.reduce((sum, a) => sum + (a.check_s || 0), 0);
     const groups = [
-      { g: t('drawer.gFunktion'), rows: [
+      { g: t('drawer.gFunktion'), rows: isCode ? [
+        [t('task.quality'), task.quality + ' %', 'drawer.testsInfo'],
+        [t('task.tests'), task.tests ? task.tests.passed + '/' + task.tests.total : '–', 'drawer.testsInfo'],
+        ...(task.debug ? [[t('task.debugPrecision'), task.debug.fixed + '/' + task.debug.total, 'drawer.debugInfo']] : [])
+      ] : [
         [t('task.quality'), task.quality + ' %', 'metric.quality.info'],
         [t('task.fps'), fmt(task.fps, 0), 'metric.fps.info'],
         [t('task.longTasks'), fmt(perf.long_tasks, 0), 'metric.longTasks.info'],
@@ -780,14 +815,15 @@ function renderDrawer() {
         [t('task.lint'), t('drawer.lintBoth', { errors: fmt(task.static?.errors, 0), warnings: fmt(task.static?.warnings, 0) }), 'drawer.lintInfo'],
         [t('task.security'), t('drawer.securityBoth', { high: fmt(task.static?.security_high, 0), medium: fmt(task.static?.security_medium, 0) }), 'metric.securityHigh.info'],
         [t('drawer.dup'), fmt(task.static?.duplication?.percent, 1) + ' %', 'metric.duplication.info'],
-        [t('drawer.cognitive'), fmt(task.static?.complexity?.max_cognitive, 0), 'drawer.cognitiveInfo']
+        [t('drawer.cognitive'), fmt(task.static?.complexity?.max_cognitive ?? task.static?.complexity?.max, 0), 'drawer.cognitiveInfo'],
+        ...(typeof task.static?.scores?.solid === 'number' ? [[t('task.solid'), task.static.scores.solid + ' %', 'drawer.solidInfo']] : [])
       ] },
-      { g: t('drawer.gBrowser'), rows: [
+      ...(isCode ? [] : [{ g: t('drawer.gBrowser'), rows: [
         [t('task.a11y'), task.a11y ? fmt((task.a11y.critical || 0) + (task.a11y.serious || 0), 0) : '–', 'metric.a11y.info'],
         [t('drawer.heap'), fmt(perf.heap_mb, 1) + ' MB', 'drawer.heapInfo'],
         [t('drawer.nodes'), fmt(perf.nodes, 0), 'drawer.nodesInfo'],
         [t('drawer.scriptMs'), fmt(perf.script_ms, 1) + ' ms', 'drawer.scriptMsInfo']
-      ] },
+      ] }]),
       { g: t('drawer.gEcon'), rows: [
         [t('task.tokens'), (task.tokens.estimated ? '~' : '') + fmt(task.tokens.total), 'metric.tokens.info'],
         [t('drawer.promptOutput'), t('task.promptOutput', { prompt: (task.tokens.estimated ? '~' : '') + fmt(task.tokens.prompt), completion: (task.tokens.estimated ? '~' : '') + fmt(task.tokens.completion) }), 'drawer.promptOutputInfo'],
@@ -1239,6 +1275,8 @@ function render() {
     localStorage.setItem('llmbench.activeGroup', state.group);
   }
   if (!available.length) state.group = null;
+  const activeGroup = TASK_GROUPS.find(g => g.id === state.group);
+  if (activeGroup && activeGroup.live === false && state.tab === 'live') state.tab = 'overview';
   renderGroupBar(available);
   const runs = visibleRuns();
   const models = visibleModels();
@@ -1259,7 +1297,10 @@ function render() {
   for (const v of ['overview', 'compare', 'tasks', 'live', 'runs']) {
     $('view-' + v).hidden = !hasData || v !== state.tab;
   }
-  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === state.tab)));
+  document.querySelectorAll('#tabs button').forEach(b => {
+    b.setAttribute('aria-selected', String(b.dataset.tab === state.tab));
+    b.hidden = b.dataset.tab === 'live' && activeGroup && activeGroup.live === false;
+  });
   if (hasData) {
     renderCallouts(models, statsMap);
     renderLeaderboard(models, statsMap);
